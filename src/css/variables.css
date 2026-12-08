@@ -1,0 +1,50 @@
+/* ==========================================================================
+   VARIABLES — PALETA NEUTRA ALHO NOBRE ERP
+   ========================================================================== */
+
+:root {
+  /* Superfícies */
+  --bg-app: #f6f5f2;
+  --bg-sidebar: #efede8;
+  --bg-card: #ffffff;
+  --bg-card-subtle: #f9f8f6;
+  --bg-hover: #e7e4dd;
+  --bg-active: #e2dfd7;
+
+  /* Textos */
+  --text-primary: #1f1f1d;
+  --text-secondary: #5c5b57;
+  --text-muted: #8a8882;
+
+  /* Bordas */
+  --border-subtle: #e5e2db;
+  --border-strong: #d3cfc6;
+
+  /* Acento neutro / marca */
+  --accent: #2c2b28;
+  --accent-hover: #181816;
+  --accent-soft: #ebe8e1;
+
+  /* Semânticas (discretas para financeiro) */
+  --positive: #2e6f40;
+  --positive-bg: #eaf4ed;
+  --negative: #a63a3a;
+  --negative-bg: #faeaea;
+  --warning: #9a6700;
+  --warning-bg: #fdf5e6;
+
+  /* Dimensões do Layout */
+  --sidebar-w: 224px;
+  --right-panel-w: 300px;
+  --topbar-h: 56px;
+
+  /* Raios e Sombras */
+  --radius-sm: 6px;
+  --radius-md: 10px;
+  --radius-lg: 14px;
+  --shadow-xs: 0 1px 2px rgba(20, 20, 18, 0.04);
+  --shadow-drawer: 0 12px 32px rgba(0, 0, 0, 0.14);
+
+  /* Tipografia */
+  --font-sans: 'Inter', system-ui, -apple-system, sans-serif;
+}

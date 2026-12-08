@@ -1,0 +1,125 @@
+/* ==========================================================================
+   VENDAS & PRODUTOS — STATUS, ITENS DO PEDIDO E RESUMO FINANCEIRO
+   ========================================================================== */
+
+.toolbar-filters {
+  display: flex;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+
+.status-badge {
+  display: inline-flex;
+  align-items: center;
+  padding: 4px 10px;
+  border-radius: 999px;
+  font-size: 11.5px;
+  font-weight: 600;
+}
+
+.status-aberto {
+  background: var(--warning-bg);
+  color: var(--warning);
+}
+
+.status-producao {
+  background: var(--accent-soft);
+  color: var(--text-primary);
+}
+
+.status-entregue {
+  background: var(--positive-bg);
+  color: var(--positive);
+}
+
+.status-cancelado {
+  background: var(--negative-bg);
+  color: var(--negative);
+}
+
+.modal-card.modal-lg {
+  max-width: 660px;
+}
+
+/* Lista de itens dentro do modal de pedido */
+.order-items-box {
+  margin-top: 14px;
+  padding: 12px;
+  border: 1px solid var(--border-subtle);
+  border-radius: var(--radius-md);
+  background: var(--bg-card-subtle);
+}
+
+.order-items-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  margin-bottom: 10px;
+}
+
+.order-items-header strong {
+  font-size: 12.5px;
+  color: var(--text-secondary);
+  text-transform: uppercase;
+  letter-spacing: 0.04em;
+}
+
+.order-item-row {
+  display: grid;
+  grid-template-columns: 1fr 78px 105px 34px;
+  gap: 8px;
+  align-items: center;
+  margin-bottom: 8px;
+}
+
+.order-item-row:last-child {
+  margin-bottom: 0;
+}
+
+.order-item-row select,
+.order-item-row input {
+  padding: 8px 9px;
+  border: 1px solid var(--border-strong);
+  border-radius: var(--radius-sm);
+  background: var(--bg-card);
+  width: 100%;
+}
+
+/* Resumo Bruto / Taxa / Líquido */
+.order-summary {
+  margin-top: 14px;
+  padding: 12px 14px;
+  border-radius: var(--radius-md);
+  background: var(--bg-sidebar);
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  gap: 10px;
+}
+
+.order-summary div {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+
+.order-summary span {
+  font-size: 11px;
+  color: var(--text-muted);
+  text-transform: uppercase;
+  font-weight: 600;
+}
+
+.order-summary strong {
+  font-size: 15px;
+  font-weight: 700;
+}
+
+@media (max-width: 600px) {
+  .order-item-row {
+    grid-template-columns: 1fr 70px;
+  }
+
+  .order-summary {
+    grid-template-columns: 1fr;
+  }
+}

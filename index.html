@@ -1,0 +1,220 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Alho Nobre — Gestão ERP</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet" />
+  <link href="https://fonts.googleapis.com/css2?family=Material+Symbols+Rounded:opsz,wght,FILL,GRAD@20,400,0,0" rel="stylesheet" />
+
+  <link rel="stylesheet" href="src/css/style.css">
+</head>
+<body>
+  <!-- Barra superior exclusiva para Tablet/Mobile -->
+  <header class="mobile-topbar">
+    <button class="icon-btn" id="btn-open-menu" aria-label="Abrir menu">
+      <span class="material-symbols-rounded">menu</span>
+    </button>
+    <div class="mobile-brand">
+      <img src="/logo-alho-nobre.png" alt="Alho Nobre" onerror="this.style.display='none'" />
+      <span>Alho Nobre</span>
+    </div>
+    <button class="icon-btn" id="btn-open-agenda" aria-label="Abrir agenda">
+      <span class="material-symbols-rounded">calendar_month</span>
+    </button>
+  </header>
+
+  <!-- Overlay para drawers no mobile/tablet -->
+  <div class="drawer-overlay" id="drawer-overlay"></div>
+
+  <div class="app-shell">
+    <!-- ==================== SIDEBAR ESQUERDA ==================== -->
+    <aside class="sidebar" id="sidebar">
+      <div class="sidebar-header">
+        <div class="brand">
+          <img src="/logo-alho-nobre.png" alt="Logo Alho Nobre" class="brand-logo" onerror="this.style.display='none'" />
+          <div class="brand-text">
+            <strong>Alho Nobre</strong>
+            <span>Gestão ERP</span>
+          </div>
+        </div>
+        <button class="icon-btn close-drawer-btn" id="btn-close-menu" aria-label="Fechar menu">
+          <span class="material-symbols-rounded">close</span>
+        </button>
+      </div>
+
+      <nav class="sidebar-nav">
+        <div class="nav-group">
+          <span class="nav-label">Geral</span>
+          <button class="nav-item active" data-section="dashboard">
+            <span class="material-symbols-rounded">grid_view</span>
+            <span>Painel</span>
+          </button>
+        </div>
+
+        <div class="nav-group">
+          <span class="nav-label">Cadastros</span>
+          <button class="nav-item" data-section="clientes">
+            <span class="material-symbols-rounded">group</span>
+            <span>Clientes</span>
+          </button>
+          <button class="nav-item" data-section="fornecedores">
+            <span class="material-symbols-rounded">local_shipping</span>
+            <span>Fornecedores</span>
+          </button>
+          <button class="nav-item" data-section="produtos">
+            <span class="material-symbols-rounded">inventory_2</span>
+            <span>Produtos</span>
+          </button>
+        </div>
+
+        <div class="nav-group">
+          <span class="nav-label">Operações</span>
+          <button class="nav-item" data-section="vendas">
+            <span class="material-symbols-rounded">shopping_bag</span>
+            <span>Pedidos de Venda</span>
+          </button>
+          <button class="nav-item" data-section="compras">
+            <span class="material-symbols-rounded">shopping_cart</span>
+            <span>Pedidos de Compra</span>
+          </button>
+        </div>
+
+        <div class="nav-group">
+          <span class="nav-label">Financeiro</span>
+          <button class="nav-item" data-section="despesas">
+            <span class="material-symbols-rounded">receipt_long</span>
+            <span>Despesas</span>
+          </button>
+          <button class="nav-item" data-section="balanco">
+            <span class="material-symbols-rounded">pie_chart</span>
+            <span>Balanço & PDF</span>
+          </button>
+        </div>
+      </nav>
+
+      <div class="sidebar-footer">
+        <button class="nav-item" id="btn-export-backup">
+          <span class="material-symbols-rounded">download</span>
+          <span>Backup JSON</span>
+        </button>
+      </div>
+    </aside>
+
+    <!-- ==================== CONTEÚDO CENTRAL ==================== -->
+    <main class="main-content" id="main-content">
+      <!-- As seções serão renderizadas/alternadas aqui -->
+      <section class="view-section active" id="view-dashboard">
+        <header class="page-header">
+          <div>
+            <h1 id="greeting-title">Bom dia!</h1>
+            <p class="subtitle" id="greeting-subtitle">Resumo operacional do Alho Nobre hoje.</p>
+          </div>
+          <button class="btn-secondary only-tablet-btn" id="btn-toggle-agenda-tablet">
+            <span class="material-symbols-rounded">calendar_month</span>
+            Agenda
+          </button>
+        </header>
+
+        <div class="dashboard-grid">
+          <article class="card">
+            <h2 class="card-title">Pedidos na semana</h2>
+            <div class="kpi-row">
+              <div class="kpi"><strong id="kpi-pedidos-semana">0</strong><span>REGISTRADOS</span></div>
+              <div class="kpi"><strong id="kpi-pedidos-entregues">0</strong><span>ENTREGUES</span></div>
+            </div>
+            <div class="chart-placeholder" id="chart-pedidos-semana">Gráfico semanal (S–D)</div>
+          </article>
+
+          <article class="card">
+            <h2 class="card-title">Faturamento vs. Meta</h2>
+            <div class="kpi-row">
+              <div class="kpi"><strong id="kpi-faturamento-mes">R$ 0,00</strong><span>NO MÊS</span></div>
+              <div class="kpi"><strong id="kpi-meta-mes">R$ 3.000,00</strong><span>META (TRACEJADO)</span></div>
+            </div>
+            <div class="chart-placeholder" id="chart-faturamento-meta">Gráfico de linha</div>
+          </article>
+
+          <article class="card">
+            <h2 class="card-title">Pedidos por canal</h2>
+            <div class="kpi-row kpi-row-3">
+              <div class="kpi"><strong>0</strong><span>DIRETO</span></div>
+              <div class="kpi"><strong>0</strong><span>IFOOD</span></div>
+              <div class="kpi"><strong>0</strong><span>OUTROS APPS</span></div>
+            </div>
+          </article>
+
+          <article class="card">
+            <h2 class="card-title">Fluxo da semana</h2>
+            <div class="kpi-row">
+              <div class="kpi"><strong class="text-positive">R$ 0,00</strong><span>ENTRADAS</span></div>
+              <div class="kpi"><strong class="text-negative">R$ 0,00</strong><span>SAÍDAS</span></div>
+            </div>
+          </article>
+
+          <article class="card">
+            <h2 class="card-title">Pedidos de hoje</h2>
+            <div class="empty-state">Nenhum pedido registrado para hoje.</div>
+          </article>
+
+          <article class="card">
+            <h2 class="card-title">Detalhes do pedido</h2>
+            <div class="empty-state">Selecione um pedido ao lado para ver detalhes, alterar status ou gerar PDF.</div>
+          </article>
+        </div>
+      </section>
+
+      <!-- Containers das demais seções -->
+      <section class="view-section" id="view-clientes"></section>
+      <section class="view-section" id="view-fornecedores"></section>
+      <section class="view-section" id="view-produtos"></section>
+      <section class="view-section" id="view-vendas"></section>
+      <section class="view-section" id="view-compras"></section>
+      <section class="view-section" id="view-despesas"></section>
+      <section class="view-section" id="view-balanco"></section>
+    </main>
+
+    <!-- ==================== PAINEL DIREITO (AGENDA) ==================== -->
+    <aside class="right-panel" id="right-panel">
+      <div class="right-panel-header-mobile">
+        <strong>Agenda & Entregas</strong>
+        <button class="icon-btn" id="btn-close-agenda" aria-label="Fechar agenda">
+          <span class="material-symbols-rounded">close</span>
+        </button>
+      </div>
+
+      <div class="calendar-widget">
+        <div class="calendar-header">
+          <button class="cal-nav-btn" id="cal-prev" aria-label="Mês anterior">←</button>
+          <strong id="cal-month-label">dezembro de 2026</strong>
+          <button class="cal-nav-btn" id="cal-next" aria-label="Próximo mês">→</button>
+        </div>
+        <div class="calendar-weekdays">
+          <span>SEG</span><span>TER</span><span>QUA</span><span>QUI</span><span>SEX</span><span>SÁB</span><span>DOM</span>
+        </div>
+        <div class="calendar-days" id="cal-days"></div>
+      </div>
+
+      <button class="btn-primary full-width" id="btn-quick-venda">
+        + Novo pedido de venda
+      </button>
+
+      <div class="day-agenda">
+        <h3 id="agenda-date-title">Hoje</h3>
+        <p class="agenda-subtitle">Entregas de clientes e vencimentos do dia</p>
+        <div class="agenda-list" id="agenda-list">
+          <div class="empty-state compact">Sem entregas ou contas para este dia.</div>
+        </div>
+      </div>
+
+      <button class="btn-secondary full-width" data-jump="vendas">
+        Ver todos os pedidos
+      </button>
+    </aside>
+  </div>
+
+  <script type="module" src="src/js/main.js"></script>
+</body>
+</html>

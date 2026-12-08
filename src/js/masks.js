@@ -1,0 +1,106 @@
+/* ==========================================================================
+   MASKS — TELEFONE BR, MOEDA (R$ 10,00) E AUTOCOMPLETE CUSTOMIZADO
+   ========================================================================== */
+
+import { formatBRL } from './store.js';
+
+// (11) 99999-9999 ou (11) 9999-9999
+export function formatPhone(value = '') {
+  const digits = String(value).replace(/\D/g, '').slice(0, 11);
+  if (digits.length <= 2) return digits ? `(${digits}` : '';
+  if (digits.length <= 6) return `(${digits.slice(0, 2)}) ${digits.slice(2)}`;
+  if (digits.length <= 10) return `(${digits.slice(0, 2)}) ${digits.slice(2, 6)}-${digits.slice(6)}`;
+  return `(${digits.slice(0, 2)}) ${digits.slice(2, 7)}-${digits.slice(7)}`;
+}
+
+export function attachPhoneMask(input) {
+  if (!input) return;
+  input.value = formatPhone(input.value);
+  input.addEventListener('input', () => {
+    input.value = formatPhone(input.value);
+  });
+}
+
+// Converte "R$ 10,50" ou "10.5" ou "10" em número (10.5)
+export function parseMoney(value) {
+  if (typeof value === 'number') return value;
+  const clean = String(value || '')
+    .replace(/[^\d,.-]/g, '')
+    .replace(/\.(?=\d{3}(?:,|$))/g, '')
+    .replace(',', '.');
+  return parseFloat(clean) || 0;
+}
+
+// Ao sair do campo, "10" vira "R$ 10,00"; ao focar, facilita a edição
+export function attachMoneyMask(input, onChange) {
+  if (!input) return;
+  const format = () => {
+    const num = parseMoney(input.value);
+    input.value = formatBRL(num);
+    if (onChange) onChange(num);
+  };
+
+  format();
+
+  input.addEventListener('focus', () => {
+    const num = parseMoney(input.value);
+    input.value = num ? String(num).replace('.', ',') : '';
+    input.select();
+  });
+
+  input.addEventListener('input', () => {
+    if (onChange) onChange(parseMoney(input.value));
+  });
+
+  input.addEventListener('blur', format);
+}
+
+// Autocomplete com sugestões clicáveis (funciona igual no desktop e mobile)
+export function attachAutocomplete(input, getItems, onSelect) {
+  if (!input) return;
+  const wrap = document.createElement('div');
+  wrap.className = 'autocomplete-wrap';
+  input.parentNode.insertBefore(wrap, input);
+  wrap.appendChild(input);
+
+  const list = document.createElement('div');
+  list.className = 'autocomplete-list';
+  wrap.appendChild(list);
+
+  function render(query = '') {
+    const q = query.trim().toLowerCase();
+    const matches = getItems().filter((item) => item.label.toLowerCase().includes(q)).slice(0, 6);
+
+    if (!matches.length) {
+      list.classList.remove('open');
+      return;
+    }
+
+    list.innerHTML = matches
+      .map(
+        (m, idx) => `
+      <button type="button" class="autocomplete-item" data-idx="${idx}">
+        <strong>${m.label}</strong>
+        ${m.sub ? `<span>${m.sub}</span>` : ''}
+      </button>
+    `
+      )
+      .join('');
+
+    list.querySelectorAll('.autocomplete-item').forEach((btn) => {
+      btn.addEventListener('mousedown', (e) => {
+        e.preventDefault();
+        const chosen = matches[Number(btn.dataset.idx)];
+        input.value = chosen.label;
+        list.classList.remove('open');
+        if (onSelect) onSelect(chosen);
+      });
+    });
+
+    list.classList.add('open');
+  }
+
+  input.addEventListener('focus', () => render(input.value));
+  input.addEventListener('input', () => render(input.value));
+  input.addEventListener('blur', () => setTimeout(() => list.classList.remove('open'), 150));
+}

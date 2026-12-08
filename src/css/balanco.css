@@ -1,0 +1,109 @@
+/* ==========================================================================
+   BALANÇO & DESPESAS — RESUMO FINANCEIRO, GRÁFICO DE PIZZA E TABELAS
+   ========================================================================== */
+
+.balanco-kpis {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 14px;
+  margin-bottom: 18px;
+}
+
+.balanco-kpi-card {
+  background: var(--bg-card);
+  border: 1px solid var(--border-subtle);
+  border-radius: var(--radius-lg);
+  padding: 16px 18px;
+  box-shadow: var(--shadow-xs);
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+.balanco-kpi-card span {
+  font-size: 11px;
+  font-weight: 600;
+  text-transform: uppercase;
+  letter-spacing: 0.04em;
+  color: var(--text-muted);
+}
+
+.balanco-kpi-card strong {
+  font-size: 20px;
+  font-weight: 700;
+  letter-spacing: -0.02em;
+}
+
+.balanco-grid {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 16px;
+  margin-bottom: 18px;
+}
+
+.pie-canvas-wrap {
+  position: relative;
+  height: 260px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+
+.cat-breakdown-list {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+
+.cat-breakdown-item {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 10px 12px;
+  border-radius: var(--radius-md);
+  background: var(--bg-card-subtle);
+  border: 1px solid var(--border-subtle);
+}
+
+.cat-breakdown-left {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+
+.cat-dot {
+  width: 10px;
+  height: 10px;
+  border-radius: 50%;
+  flex-shrink: 0;
+}
+
+.cat-breakdown-right {
+  text-align: right;
+}
+
+.cat-breakdown-right strong {
+  display: block;
+  font-size: 13.5px;
+}
+
+.cat-breakdown-right span {
+  font-size: 11.5px;
+  color: var(--text-muted);
+}
+
+@media (max-width: 1120px) {
+  .balanco-kpis {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+
+  .balanco-grid {
+    grid-template-columns: 1fr;
+  }
+}
+
+@media (max-width: 560px) {
+  .balanco-kpis {
+    grid-template-columns: 1fr;
+  }
+}

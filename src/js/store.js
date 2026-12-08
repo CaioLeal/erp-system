@@ -1,0 +1,62 @@
+/* ==========================================================================
+   STORE — CAMADA DE DADOS (PRONTA PARA MIGRAR PRO FIRESTORE)
+   ========================================================================== */
+
+const STORAGE_KEY = 'alho_nobre_erp_v1';
+
+const defaultState = {
+  clientes: [],
+  fornecedores: [],
+  produtos: [
+    { id: 'prod-200g', nome: 'Alho Nobre 200g', peso: '200g', custo: 0, precoDireto: 0, precoApp: 0, estoque: 0 },
+    { id: 'prod-250g', nome: 'Alho Nobre 250g (Pote 240ml)', peso: '250g', custo: 0, precoDireto: 0, precoApp: 0, estoque: 0 },
+    { id: 'prod-500g', nome: 'Alho Nobre 500g (Pote 600ml)', peso: '500g', custo: 0, precoDireto: 0, precoApp: 0, estoque: 0 },
+    { id: 'prod-1kg',  nome: 'Alho Nobre 1kg', peso: '1kg', custo: 0, precoDireto: 0, precoApp: 0, estoque: 0 },
+  ],
+  vendas: [],
+  compras: [],
+  despesas: [],
+  metaMensal: 3000,
+};
+
+function loadState() {
+  try {
+    const raw = localStorage.getItem(STORAGE_KEY);
+    if (!raw) return structuredClone(defaultState);
+    return { ...structuredClone(defaultState), ...JSON.parse(raw) };
+  } catch {
+    return structuredClone(defaultState);
+  }
+}
+
+export const db = loadState();
+
+const listeners = new Set();
+
+export function subscribe(fn) {
+  listeners.add(fn);
+  return () => listeners.delete(fn);
+}
+
+export function saveState() {
+  localStorage.setItem(STORAGE_KEY, JSON.stringify(db));
+  listeners.forEach((fn) => fn(db));
+}
+
+export function uid(prefix = 'id') {
+  return `${prefix}-${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 6)}`;
+}
+
+export function formatBRL(value) {
+  return new Intl.NumberFormat('pt-BR', { style: 'currency', currency: 'BRL' }).format(Number(value) || 0);
+}
+
+export function exportBackupJSON() {
+  const blob = new Blob([JSON.stringify(db, null, 2)], { type: 'application/json' });
+  const url = URL.createObjectURL(blob);
+  const a = document.createElement('a');
+  a.href = url;
+  a.download = `backup-alho-nobre-${new Date().toISOString().slice(0, 10)}.json`;
+  a.click();
+  URL.revokeObjectURL(url);
+}

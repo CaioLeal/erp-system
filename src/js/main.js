@@ -1,0 +1,138 @@
+import { exportBackupJSON } from './store.js';
+import { initClientes } from './clientes.js';
+import { initFornecedores } from './fornecedores.js';
+import { initProdutos } from './produtos.js';
+import { initVendas } from './vendas.js';
+import { initCompras } from './compras.js';
+import { initDespesas } from './despesas.js';
+import { initBalanco, renderBalanco } from './balanco.js';
+
+// Saudação dinâmica por horário
+function setGreeting() {
+  const hour = new Date().getHours();
+  const title = document.getElementById('greeting-title');
+  if (!title) return;
+  if (hour < 12) title.textContent = 'Bom dia!';
+  else if (hour < 18) title.textContent = 'Boa tarde!';
+  else title.textContent = 'Boa noite!';
+}
+
+// Navegação entre seções
+const navItems = document.querySelectorAll('.nav-item[data-section]');
+const sections = document.querySelectorAll('.view-section');
+
+function switchSection(sectionId) {
+  navItems.forEach((btn) => btn.classList.toggle('active', btn.dataset.section === sectionId));
+  sections.forEach((sec) => sec.classList.toggle('active', sec.id === `view-${sectionId}`));
+  if (sectionId === 'balanco') renderBalanco();
+  closeDrawers();
+}
+
+navItems.forEach((btn) => {
+  btn.addEventListener('click', () => switchSection(btn.dataset.section));
+});
+
+// Controle de drawers (Mobile / Tablet)
+const sidebar = document.getElementById('sidebar');
+const rightPanel = document.getElementById('right-panel');
+const overlay = document.getElementById('drawer-overlay');
+
+function closeDrawers() {
+  sidebar.classList.remove('open');
+  rightPanel.classList.remove('open');
+  overlay.classList.remove('active');
+}
+
+document.getElementById('btn-open-menu')?.addEventListener('click', () => {
+  sidebar.classList.add('open');
+  overlay.classList.add('active');
+});
+
+document.getElementById('btn-close-menu')?.addEventListener('click', closeDrawers);
+
+const openAgenda = () => {
+  rightPanel.classList.add('open');
+  overlay.classList.add('active');
+};
+
+document.getElementById('btn-open-agenda')?.addEventListener('click', openAgenda);
+document.getElementById('btn-toggle-agenda-tablet')?.addEventListener('click', openAgenda);
+document.getElementById('btn-close-agenda')?.addEventListener('click', closeDrawers);
+overlay?.addEventListener('click', closeDrawers);
+
+// Mini calendário interativo
+let currentDate = new Date();
+let selectedDate = new Date();
+
+function renderCalendar() {
+  const year = currentDate.getFullYear();
+  const month = currentDate.getMonth();
+  const label = document.getElementById('cal-month-label');
+  const daysEl = document.getElementById('cal-days');
+
+  label.textContent = currentDate.toLocaleDateString('pt-BR', { month: 'long', year: 'numeric' });
+  daysEl.innerHTML = '';
+
+  const firstDay = new Date(year, month, 1);
+  const startOffset = (firstDay.getDay() + 6) % 7; // Segunda = 0
+  const totalDays = new Date(year, month + 1, 0).getDate();
+  const today = new Date();
+
+  for (let i = 0; i < startOffset; i++) {
+    daysEl.appendChild(document.createElement('span'));
+  }
+
+  for (let d = 1; d <= totalDays; d++) {
+    const btn = document.createElement('button');
+    btn.className = 'cal-day';
+    btn.textContent = d;
+
+    const isToday = d === today.getDate() && month === today.getMonth() && year === today.getFullYear();
+    const isSelected = d === selectedDate.getDate() && month === selectedDate.getMonth() && year === selectedDate.getFullYear();
+
+    if (isToday) btn.classList.add('today');
+    if (isSelected) btn.classList.add('selected');
+
+    btn.addEventListener('click', () => {
+      selectedDate = new Date(year, month, d);
+      renderCalendar();
+      updateAgendaHeader();
+    });
+
+    daysEl.appendChild(btn);
+  }
+}
+
+function updateAgendaHeader() {
+  const title = document.getElementById('agenda-date-title');
+  const formatted = selectedDate.toLocaleDateString('pt-BR', { day: '2-digit', month: '2-digit', weekday: 'long' });
+  title.textContent = formatted.charAt(0).toUpperCase() + formatted.slice(1);
+}
+
+document.getElementById('cal-prev')?.addEventListener('click', () => {
+  currentDate.setMonth(currentDate.getMonth() - 1);
+  renderCalendar();
+});
+
+document.getElementById('cal-next')?.addEventListener('click', () => {
+  currentDate.setMonth(currentDate.getMonth() + 1);
+  renderCalendar();
+});
+
+setGreeting();
+renderCalendar();
+updateAgendaHeader();
+
+document.getElementById('btn-export-backup')?.addEventListener('click', exportBackupJSON);
+
+initClientes();
+initFornecedores();
+initProdutos();
+initVendas();
+initCompras();
+initDespesas();
+initBalanco();
+
+document.querySelector('[data-jump="vendas"]')?.addEventListener('click', () => {
+  switchSection('vendas');
+});
