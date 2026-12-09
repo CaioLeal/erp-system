@@ -6,6 +6,8 @@ import { initVendas } from './vendas.js';
 import { initCompras } from './compras.js';
 import { initDespesas } from './despesas.js';
 import { initBalanco, renderBalanco } from './balanco.js';
+import { initDashboard, renderDashboard, renderAgenda } from './dashboard.js';
+import { initAuth } from './auth.js';
 
 // Saudação dinâmica por horário
 function setGreeting() {
@@ -26,6 +28,7 @@ function switchSection(sectionId) {
   sections.forEach((sec) => sec.classList.toggle('active', sec.id === `view-${sectionId}`));
   if (sectionId === 'balanco') renderBalanco();
   closeDrawers();
+  if (sectionId === 'dashboard') renderDashboard();
 }
 
 navItems.forEach((btn) => {
@@ -97,6 +100,7 @@ function renderCalendar() {
       selectedDate = new Date(year, month, d);
       renderCalendar();
       updateAgendaHeader();
+      renderAgenda(selectedDate);
     });
 
     daysEl.appendChild(btn);
@@ -125,13 +129,16 @@ updateAgendaHeader();
 
 document.getElementById('btn-export-backup')?.addEventListener('click', exportBackupJSON);
 
-initClientes();
-initFornecedores();
-initProdutos();
-initVendas();
-initCompras();
-initDespesas();
-initBalanco();
+initAuth(() => {
+  initClientes();
+  initFornecedores();
+  initProdutos();
+  initVendas();
+  initCompras();
+  initDespesas();
+  initBalanco();
+  initDashboard(() => selectedDate);
+});
 
 document.querySelector('[data-jump="vendas"]')?.addEventListener('click', () => {
   switchSection('vendas');

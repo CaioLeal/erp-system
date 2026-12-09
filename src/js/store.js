@@ -1,6 +1,9 @@
 /* ==========================================================================
-   STORE — CAMADA DE DADOS (PRONTA PARA MIGRAR PRO FIRESTORE)
+   STORE — SINCRONIZAÇÃO LOCAL + FIRESTORE
    ========================================================================== */
+
+import { doc, getDoc, setDoc } from 'firebase/firestore';
+import { firestore } from './firebase.js';
 
 const STORAGE_KEY = 'alho_nobre_erp_v1';
 
@@ -19,7 +22,7 @@ const defaultState = {
   metaMensal: 3000,
 };
 
-function loadState() {
+function loadLocal() {
   try {
     const raw = localStorage.getItem(STORAGE_KEY);
     if (!raw) return structuredClone(defaultState);
@@ -29,8 +32,9 @@ function loadState() {
   }
 }
 
-export const db = loadState();
+export const db = loadLocal();
 
+let currentUserId = null;
 const listeners = new Set();
 
 export function subscribe(fn) {
@@ -38,9 +42,37 @@ export function subscribe(fn) {
   return () => listeners.delete(fn);
 }
 
+function notify() {
+  listeners.forEach((fn) => fn(db));
+}
+
+export async function loadFromCloud(userId) {
+  currentUserId = userId;
+  const ref = doc(firestore, 'erp_dados', userId);
+  const snap = await getDoc(ref);
+
+  if (snap.exists()) {
+    Object.assign(db, structuredClone(defaultState), snap.data());
+    localStorage.setItem(STORAGE_KEY, JSON.stringify(db));
+  } else {
+    // Primeiro acesso: sobe os dados locais (ou padrão) para a nuvem
+    await setDoc(ref, db);
+  }
+  notify();
+}
+
+export function clearSession() {
+  currentUserId = null;
+}
+
 export function saveState() {
   localStorage.setItem(STORAGE_KEY, JSON.stringify(db));
-  listeners.forEach((fn) => fn(db));
+  notify();
+
+  if (currentUserId) {
+    const ref = doc(firestore, 'erp_dados', currentUserId);
+    setDoc(ref, db).catch((err) => console.error('Erro ao salvar no Firestore:', err));
+  }
 }
 
 export function uid(prefix = 'id') {
