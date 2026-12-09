@@ -48,7 +48,7 @@ function notify() {
 
 export async function loadFromCloud(userId) {
   currentUserId = userId;
-  const ref = doc(firestore, 'erp_dados', userId);
+  const ref = doc(firestore, 'erp_dados', 'alho_nobre');
   const snap = await getDoc(ref);
 
   if (snap.exists()) {
@@ -70,7 +70,7 @@ export function saveState() {
   notify();
 
   if (currentUserId) {
-    const ref = doc(firestore, 'erp_dados', currentUserId);
+    const ref = doc(firestore, 'erp_dados', 'alho_nobre');
     setDoc(ref, db).catch((err) => console.error('Erro ao salvar no Firestore:', err));
   }
 }

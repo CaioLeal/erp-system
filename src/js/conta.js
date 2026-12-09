@@ -1,0 +1,169 @@
+/* ==========================================================================
+   CONTA & USUÁRIOS — ALTERAR SENHA, LOGOUT E CADASTRAR NOVOS USUÁRIOS
+   ========================================================================== */
+
+import { initializeApp, deleteApp } from 'firebase/app';
+import {
+  getAuth,
+  EmailAuthProvider,
+  reauthenticateWithCredential,
+  updatePassword,
+  createUserWithEmailAndPassword,
+  signOut,
+} from 'firebase/auth';
+import { auth, firebaseConfig } from './firebase.js';
+import { doLogout } from './auth.js';
+
+export function initConta() {
+  renderConta();
+}
+
+export function renderConta() {
+  const container = document.getElementById('view-conta');
+  if (!container) return;
+
+  const emailAtual = auth.currentUser?.email || '—';
+
+  container.innerHTML = `
+    <header class="page-header">
+      <div>
+        <h1>Conta & Usuários</h1>
+        <p class="subtitle">Altere sua senha ou cadastre novos acessos para o ERP.</p>
+      </div>
+      <button class="btn-secondary btn-danger-ghost" id="btn-conta-logout">
+        <span class="material-symbols-rounded">logout</span>
+        Sair da conta
+      </button>
+    </header>
+
+    <div class="dashboard-grid">
+      <!-- Card 1: Alterar senha -->
+      <article class="card">
+        <h2 class="card-title">Minha conta</h2>
+        <p class="subtitle" style="margin-bottom: 16px;">Conectado como: <strong>${emailAtual}</strong></p>
+
+        <form id="form-alterar-senha" class="auth-form">
+          <div class="form-field">
+            <label>Senha atual *</label>
+            <input name="senhaAtual" type="password" required placeholder="Digite sua senha atual" />
+          </div>
+          <div class="form-field">
+            <label>Nova senha * (mínimo 6 caracteres)</label>
+            <input name="novaSenha" type="password" minlength="6" required placeholder="••••••••" />
+          </div>
+          <div class="form-field">
+            <label>Confirmar nova senha *</label>
+            <input name="confirmarSenha" type="password" minlength="6" required placeholder="••••••••" />
+          </div>
+          <div class="auth-error" id="msg-senha"></div>
+          <button type="submit" class="btn-primary" id="btn-salvar-senha">Alterar senha</button>
+        </form>
+      </article>
+
+      <!-- Card 2: Cadastrar novo usuário -->
+      <article class="card">
+        <h2 class="card-title">Registrar novo usuário</h2>
+        <p class="subtitle" style="margin-bottom: 16px;">
+          Crie um novo login para outra pessoa acessar o ERP do Alho Nobre.
+        </p>
+
+        <form id="form-novo-usuario" class="auth-form">
+          <div class="form-field">
+            <label>E-mail do novo usuário *</label>
+            <input name="email" type="email" required placeholder="usuario@email.com" />
+          </div>
+          <div class="form-field">
+            <label>Senha inicial * (mínimo 6 caracteres)</label>
+            <input name="password" type="password" minlength="6" required placeholder="••••••••" />
+          </div>
+          <div class="auth-error" id="msg-novo-user"></div>
+          <button type="submit" class="btn-primary" id="btn-criar-user">Cadastrar usuário</button>
+        </form>
+      </article>
+    </div>
+  `;
+
+  container.querySelector('#btn-conta-logout')?.addEventListener('click', () => {
+    if (confirm('Deseja sair do sistema?')) doLogout(false);
+  });
+
+  // Alterar senha do usuário logado
+  container.querySelector('#form-alterar-senha')?.addEventListener('submit', async (e) => {
+    e.preventDefault();
+    const form = e.target;
+    const msgEl = container.querySelector('#msg-senha');
+    const btn = container.querySelector('#btn-salvar-senha');
+    const { senhaAtual, novaSenha, confirmarSenha } = Object.fromEntries(new FormData(form));
+
+    msgEl.classList.remove('visible');
+    msgEl.style.color = '';
+    msgEl.style.background = '';
+
+    if (novaSenha !== confirmarSenha) {
+      msgEl.textContent = 'As novas senhas não coincidem.';
+      msgEl.classList.add('visible');
+      return;
+    }
+
+    btn.disabled = true;
+    btn.textContent = 'Salvando...';
+
+    try {
+      const user = auth.currentUser;
+      const cred = EmailAuthProvider.credential(user.email, senhaAtual);
+      await reauthenticateWithCredential(user, cred);
+      await updatePassword(user, novaSenha);
+
+      msgEl.textContent = 'Senha alterada com sucesso!';
+      msgEl.style.color = 'var(--positive)';
+      msgEl.style.background = 'var(--positive-bg)';
+      msgEl.classList.add('visible');
+      form.reset();
+    } catch {
+      msgEl.textContent = 'Senha atual incorreta ou erro ao atualizar.';
+      msgEl.classList.add('visible');
+    } finally {
+      btn.disabled = false;
+      btn.textContent = 'Alterar senha';
+    }
+  });
+
+  // Registrar novo usuário sem deslogar a Andreia
+  container.querySelector('#form-novo-usuario')?.addEventListener('submit', async (e) => {
+    e.preventDefault();
+    const form = e.target;
+    const msgEl = container.querySelector('#msg-novo-user');
+    const btn = container.querySelector('#btn-criar-user');
+    const { email, password } = Object.fromEntries(new FormData(form));
+
+    msgEl.classList.remove('visible');
+    msgEl.style.color = '';
+    msgEl.style.background = '';
+    btn.disabled = true;
+    btn.textContent = 'Cadastrando...';
+
+    let secondaryApp = null;
+    try {
+      secondaryApp = initializeApp(firebaseConfig, `secondary-${Date.now()}`);
+      const secondaryAuth = getAuth(secondaryApp);
+      await createUserWithEmailAndPassword(secondaryAuth, email.trim(), password);
+      await signOut(secondaryAuth);
+
+      msgEl.textContent = `Usuário ${email.trim()} cadastrado com sucesso!`;
+      msgEl.style.color = 'var(--positive)';
+      msgEl.style.background = 'var(--positive-bg)';
+      msgEl.classList.add('visible');
+      form.reset();
+    } catch (err) {
+      msgEl.textContent =
+        err.code === 'auth/email-already-in-use'
+          ? 'Este e-mail já está cadastrado.'
+          : 'Erro ao cadastrar usuário. Verifique o e-mail e a senha.';
+      msgEl.classList.add('visible');
+    } finally {
+      if (secondaryApp) await deleteApp(secondaryApp);
+      btn.disabled = false;
+      btn.textContent = 'Cadastrar usuário';
+    }
+  });
+}

@@ -8,6 +8,7 @@ import { initDespesas } from './despesas.js';
 import { initBalanco, renderBalanco } from './balanco.js';
 import { initDashboard, renderDashboard, renderAgenda } from './dashboard.js';
 import { initAuth } from './auth.js';
+import { initConta, renderConta } from './conta.js';
 
 // Saudação dinâmica por horário
 function setGreeting() {
@@ -29,6 +30,7 @@ function switchSection(sectionId) {
   if (sectionId === 'balanco') renderBalanco();
   closeDrawers();
   if (sectionId === 'dashboard') renderDashboard();
+  if (sectionId === 'conta') renderConta();
 }
 
 navItems.forEach((btn) => {
@@ -138,6 +140,7 @@ initAuth(() => {
   initDespesas();
   initBalanco();
   initDashboard(() => selectedDate);
+  initConta();
 });
 
 document.querySelector('[data-jump="vendas"]')?.addEventListener('click', () => {
