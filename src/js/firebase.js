@@ -15,6 +15,12 @@ export const firebaseConfig = {
   appId: import.meta.env.VITE_FIREBASE_APP_ID,
 };
 
+console.log('DEBUG FIREBASE:', {
+  hasKey: Boolean(import.meta.env.VITE_FIREBASE_API_KEY),
+  keyLen: import.meta.env.VITE_FIREBASE_API_KEY?.length,
+  projectId: import.meta.env.VITE_FIREBASE_PROJECT_ID,
+});
+
 const app = initializeApp(firebaseConfig);
 export const auth = getAuth(app);
 export const firestore = getFirestore(app);
