@@ -1,5 +1,5 @@
 /* ==========================================================================
-   BALANÇO & PDF — CONSOLIDADO MENSAL, GRÁFICO DE PIZZA E EXPORTAÇÃO PDF
+   BALANÇO & PDF — FILTRO POR INTERVALO DE DATAS, GRÁFICO DE PIZZA E PDF
    ========================================================================== */
 
 import Chart from 'chart.js/auto';
@@ -7,7 +7,17 @@ import { jsPDF } from 'jspdf';
 import autoTable from 'jspdf-autotable';
 import { db, subscribe, formatBRL } from './store.js';
 
-let selectedMonth = new Date().toISOString().slice(0, 7); // YYYY-MM
+function getCurrentMonthRange() {
+  const now = new Date();
+  const y = now.getFullYear();
+  const m = String(now.getMonth() + 1).padStart(2, '0');
+  const lastDay = String(new Date(y, now.getMonth() + 1, 0).getDate()).padStart(2, '0');
+  return { start: `${y}-${m}-01`, end: `${y}-${m}-${lastDay}` };
+}
+
+const initialRange = getCurrentMonthRange();
+let startDate = initialRange.start;
+let endDate = initialRange.end;
 let pieChartInstance = null;
 
 // Paleta neutra + terrosa suave para o gráfico de pizza
@@ -21,8 +31,18 @@ export function initBalanco() {
   });
 }
 
+function formatDateBR(iso) {
+  if (!iso) return '—';
+  return iso.split('-').reverse().join('/');
+}
+
 function getFilteredData() {
-  const matchPeriod = (dateStr) => !selectedMonth || (dateStr || '').startsWith(selectedMonth);
+  const matchPeriod = (dateStr) => {
+    if (!dateStr) return !startDate && !endDate;
+    if (startDate && dateStr < startDate) return false;
+    if (endDate && dateStr > endDate) return false;
+    return true;
+  };
 
   const vendas = db.vendas.filter((v) => v.status !== 'cancelado' && matchPeriod(v.data));
   const compras = db.compras.filter((c) => matchPeriod(c.data));
@@ -35,7 +55,6 @@ function getFilteredData() {
   const saldoFinal = totalEntradas - totalSaidas;
   const margem = totalEntradas > 0 ? Math.round((saldoFinal / totalEntradas) * 100) : 0;
 
-  // Agrupamento de saídas por categoria (Compras + Despesas)
   const porCategoria = {};
   compras.forEach((c) => {
     const cat = c.categoria || 'Compras';
@@ -56,6 +75,7 @@ export function renderBalanco() {
   if (!container) return;
 
   const data = getFilteredData();
+  const isAllPeriod = !startDate && !endDate;
 
   container.innerHTML = `
     <header class="page-header">
@@ -70,9 +90,13 @@ export function renderBalanco() {
     </header>
 
     <div class="section-toolbar">
-      <div class="toolbar-filters">
-        <input type="month" class="filter-select" id="balanco-month" value="${selectedMonth}" />
-        <button class="btn-secondary" id="btn-balanco-all">${selectedMonth ? 'Ver todo o período' : 'Filtrar por mês atual'}</button>
+      <div class="toolbar-filters" style="align-items: center;">
+        <label style="font-size: 12px; font-weight: 600; color: var(--text-secondary);">De:</label>
+        <input type="date" class="filter-select" id="balanco-start" value="${startDate}" />
+        <label style="font-size: 12px; font-weight: 600; color: var(--text-secondary);">Até:</label>
+        <input type="date" class="filter-select" id="balanco-end" value="${endDate}" />
+        <button class="btn-secondary" id="btn-balanco-mes">Mês atual</button>
+        <button class="btn-secondary" id="btn-balanco-all">${isAllPeriod ? 'Tudo (ativo)' : 'Todo o período'}</button>
       </div>
     </div>
 
@@ -137,19 +161,31 @@ export function renderBalanco() {
     </div>
   `;
 
-  container.querySelector('#balanco-month')?.addEventListener('change', (e) => {
-    selectedMonth = e.target.value;
+  container.querySelector('#balanco-start')?.addEventListener('change', (e) => {
+    startDate = e.target.value;
+    renderBalanco();
+  });
+
+  container.querySelector('#balanco-end')?.addEventListener('change', (e) => {
+    endDate = e.target.value;
+    renderBalanco();
+  });
+
+  container.querySelector('#btn-balanco-mes')?.addEventListener('click', () => {
+    const r = getCurrentMonthRange();
+    startDate = r.start;
+    endDate = r.end;
     renderBalanco();
   });
 
   container.querySelector('#btn-balanco-all')?.addEventListener('click', () => {
-    selectedMonth = selectedMonth ? '' : new Date().toISOString().slice(0, 7);
+    startDate = '';
+    endDate = '';
     renderBalanco();
   });
 
   container.querySelector('#btn-export-pdf')?.addEventListener('click', () => exportBalancoPDF(data));
 
-  // Renderiza gráfico de pizza
   const canvas = container.querySelector('#balanco-pie-chart');
   if (canvas && data.categoriasOrdenadas.length > 0) {
     if (pieChartInstance) pieChartInstance.destroy();
@@ -180,7 +216,10 @@ export function renderBalanco() {
 
 function exportBalancoPDF(data) {
   const doc = new jsPDF();
-  const periodoLabel = selectedMonth ? selectedMonth.split('-').reverse().join('/') : 'Todo o período';
+  let periodoLabel = 'Todo o período';
+  if (startDate && endDate) periodoLabel = `${formatDateBR(startDate)} até ${formatDateBR(endDate)}`;
+  else if (startDate) periodoLabel = `A partir de ${formatDateBR(startDate)}`;
+  else if (endDate) periodoLabel = `Até ${formatDateBR(endDate)}`;
 
   doc.setFontSize(18);
   doc.text('Alho Nobre — Balanço Financeiro', 14, 20);
@@ -221,7 +260,7 @@ function exportBalancoPDF(data) {
       head: [['Pedido', 'Data', 'Cliente', 'Canal', 'Líquido']],
       body: data.vendas.map((v) => [
         v.numero,
-        v.data ? v.data.split('-').reverse().join('/') : '—',
+        formatDateBR(v.data),
         v.clienteNome,
         v.canal,
         formatBRL(v.liquido),
@@ -231,5 +270,6 @@ function exportBalancoPDF(data) {
     });
   }
 
-  doc.save(`balanco-alho-nobre-${selectedMonth || 'geral'}.pdf`);
+  const fileSuffix = startDate && endDate ? `${startDate}_a_${endDate}` : 'geral';
+  doc.save(`balanco-alho-nobre-${fileSuffix}.pdf`);
 }

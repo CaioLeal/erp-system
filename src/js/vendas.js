@@ -1,5 +1,5 @@
 /* ==========================================================================
-   PEDIDOS DE VENDA — AUTOCOMPLETE, MOEDA BRL E TOGGLE R$ / %
+   PEDIDOS DE VENDA — AUTOCOMPLETE, MOEDA BRL, TOGGLE R$ / % E DUPLICAR
    ========================================================================== */
 
 import { db, saveState, uid, formatBRL } from './store.js';
@@ -104,6 +104,9 @@ export function renderVendas() {
                     <td><span class="status-badge ${st.cls}">${st.label}</span></td>
                     <td>
                       <div class="row-actions">
+                        <button class="icon-btn" data-copy-venda="${v.id}" title="Duplicar pedido">
+                          <span class="material-symbols-rounded">content_copy</span>
+                        </button>
                         <button class="icon-btn" data-edit-venda="${v.id}" title="Editar">
                           <span class="material-symbols-rounded">edit</span>
                         </button>
@@ -144,10 +147,17 @@ export function renderVendas() {
     renderVendas();
   });
 
+  container.querySelectorAll('[data-copy-venda]').forEach((btn) => {
+    btn.addEventListener('click', () => {
+      const venda = db.vendas.find((v) => v.id === btn.dataset.copyVenda);
+      if (venda) openVendaModal(venda, true);
+    });
+  });
+
   container.querySelectorAll('[data-edit-venda]').forEach((btn) => {
     btn.addEventListener('click', () => {
       const venda = db.vendas.find((v) => v.id === btn.dataset.editVenda);
-      if (venda) openVendaModal(venda);
+      if (venda) openVendaModal(venda, false);
     });
   });
 
@@ -161,7 +171,7 @@ export function renderVendas() {
   });
 }
 
-export function openVendaModal(venda = null) {
+export function openVendaModal(venda = null, isCopy = false) {
   const hoje = new Date().toISOString().slice(0, 10);
   const itens = venda?.itens?.length
     ? structuredClone(venda.itens)
@@ -169,13 +179,14 @@ export function openVendaModal(venda = null) {
 
   let descontoTipo = venda?.descontoTipo || 'R$';
   let taxaTipo = venda?.taxaTipo || 'R$';
+  const statusInicial = !isCopy && venda?.status ? venda.status : 'aberto';
 
   const backdrop = document.createElement('div');
   backdrop.className = 'modal-backdrop';
   backdrop.innerHTML = `
     <div class="modal-card modal-lg">
       <div class="modal-header">
-        <h2>${venda ? `Editar ${venda.numero}` : 'Novo pedido de venda'}</h2>
+        <h2>${venda && !isCopy ? `Editar ${venda.numero}` : 'Novo pedido de venda'}</h2>
         <button class="icon-btn" id="close-modal"><span class="material-symbols-rounded">close</span></button>
       </div>
       <form id="form-venda">
@@ -186,7 +197,7 @@ export function openVendaModal(venda = null) {
           </div>
           <div class="form-field">
             <label>Data do pedido / entrega</label>
-            <input name="data" type="date" value="${venda?.data || hoje}" required />
+            <input name="data" type="date" value="${!isCopy && venda?.data ? venda.data : hoje}" required />
           </div>
           <div class="form-field">
             <label>Canal de venda</label>
@@ -231,7 +242,7 @@ export function openVendaModal(venda = null) {
             <label>Status</label>
             <select name="status">
               ${Object.entries(STATUS_MAP)
-                .map(([k, v]) => `<option value="${k}" ${(venda?.status || 'aberto') === k ? 'selected' : ''}>${v.label}</option>`)
+                .map(([k, v]) => `<option value="${k}" ${statusInicial === k ? 'selected' : ''}>${v.label}</option>`)
                 .join('')}
             </select>
           </div>
@@ -407,7 +418,7 @@ export function openVendaModal(venda = null) {
       itens: structuredClone(itens),
     };
 
-    if (venda) {
+    if (venda && !isCopy) {
       Object.assign(venda, payload);
     } else {
       const numero = `#${String(db.vendas.length + 1).padStart(4, '0')}`;
