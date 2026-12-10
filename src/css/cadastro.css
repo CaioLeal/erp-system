@@ -1,5 +1,5 @@
 /* ==========================================================================
-   CADASTROS — TOOLBAR, TABELAS RESPONSIVAS, BADGES E MODAL
+   CADASTROS — TOOLBAR, TABELAS MODERNAS, MODAIS COM SPRING E AUTOCOMPLETE
    ========================================================================== */
 
 .section-toolbar {
@@ -7,7 +7,7 @@
   align-items: center;
   justify-content: space-between;
   gap: 12px;
-  margin-bottom: 16px;
+  margin-bottom: 18px;
   flex-wrap: wrap;
 }
 
@@ -15,41 +15,53 @@
   position: relative;
   flex: 1;
   min-width: 220px;
-  max-width: 380px;
+  max-width: 400px;
 }
 
 .search-box .material-symbols-rounded {
   position: absolute;
-  left: 10px;
+  left: 12px;
   top: 50%;
   transform: translateY(-50%);
-  font-size: 18px;
+  font-size: 19px;
   color: var(--text-muted);
   pointer-events: none;
+  transition: color .2s ease;
 }
 
 .search-box input {
   width: 100%;
-  padding: 9px 12px 9px 34px;
-  border: 1px solid var(--border-strong);
-  border-radius: var(--radius-sm);
+  padding: 10px 14px 10px 38px;
+  border: 1.5px solid var(--border-subtle);
+  border-radius: var(--radius-md);
   background: var(--bg-card);
   outline: none;
+  box-shadow: var(--shadow-xs);
+  transition: border-color .2s ease, box-shadow .2s ease;
 }
 
 .search-box input:focus {
   border-color: var(--accent);
+  box-shadow: 0 0 0 4px rgba(79, 70, 229, .12);
 }
 
 .filter-select {
-  padding: 9px 12px;
-  border: 1px solid var(--border-strong);
-  border-radius: var(--radius-sm);
+  padding: 10px 14px;
+  border: 1.5px solid var(--border-subtle);
+  border-radius: var(--radius-md);
   background: var(--bg-card);
   outline: none;
+  box-shadow: var(--shadow-xs);
+  cursor: pointer;
+  transition: border-color .2s ease, box-shadow .2s ease;
 }
 
-/* Tabela estilo Bling enxuto */
+.filter-select:focus {
+  border-color: var(--accent);
+  box-shadow: 0 0 0 4px rgba(79, 70, 229, .12);
+}
+
+/* Tabela moderna arredondada */
 .table-wrap {
   background: var(--bg-card);
   border: 1px solid var(--border-subtle);
@@ -67,19 +79,23 @@
 .erp-table th {
   text-align: left;
   font-size: 11px;
-  font-weight: 600;
+  font-weight: 700;
   text-transform: uppercase;
-  letter-spacing: 0.04em;
+  letter-spacing: .06em;
   color: var(--text-muted);
   background: var(--bg-card-subtle);
-  padding: 12px 16px;
+  padding: 14px 18px;
   border-bottom: 1px solid var(--border-subtle);
 }
 
 .erp-table td {
-  padding: 13px 16px;
+  padding: 14px 18px;
   border-bottom: 1px solid var(--border-subtle);
   vertical-align: middle;
+}
+
+.erp-table tbody tr {
+  transition: background .18s ease;
 }
 
 .erp-table tbody tr:last-child td {
@@ -87,7 +103,7 @@
 }
 
 .erp-table tbody tr:hover {
-  background: var(--bg-card-subtle);
+  background: #f8faff;
 }
 
 .cell-main {
@@ -103,12 +119,12 @@
 
 .badge {
   display: inline-block;
-  padding: 3px 9px;
+  padding: 4px 11px;
   border-radius: 999px;
   font-size: 11.5px;
   font-weight: 600;
   background: var(--accent-soft);
-  color: var(--text-primary);
+  color: var(--accent);
 }
 
 .row-actions {
@@ -123,54 +139,61 @@
 
 .btn-danger-ghost:hover {
   background: var(--negative-bg);
+  color: var(--negative);
 }
 
 /* ---------- Modal ---------- */
 .modal-backdrop {
   position: fixed;
   inset: 0;
-  background: rgba(20, 20, 18, 0.42);
+  background: rgba(15, 23, 42, .45);
+  backdrop-filter: blur(6px);
+  -webkit-backdrop-filter: blur(6px);
   display: flex;
   align-items: center;
   justify-content: center;
   padding: 16px;
   z-index: 60;
+  animation: fadeIn .2s ease;
 }
 
 .modal-card {
   width: 100%;
-  max-width: 520px;
+  max-width: 540px;
   max-height: 90vh;
   overflow-y: auto;
   background: var(--bg-card);
-  border-radius: var(--radius-lg);
+  border-radius: var(--radius-xl);
   border: 1px solid var(--border-subtle);
   box-shadow: var(--shadow-drawer);
-  padding: 22px;
+  padding: 24px 26px;
+  animation: modalPop .3s var(--ease-spring) both;
 }
 
 .modal-header {
   display: flex;
   align-items: center;
   justify-content: space-between;
-  margin-bottom: 18px;
+  margin-bottom: 20px;
 }
 
 .modal-header h2 {
-  font-size: 17px;
-  font-weight: 700;
+  font-family: var(--font-display);
+  font-size: 18px;
+  font-weight: 800;
+  letter-spacing: -.02em;
 }
 
 .form-grid {
   display: grid;
   grid-template-columns: repeat(2, minmax(0, 1fr));
-  gap: 12px;
+  gap: 14px;
 }
 
 .form-field {
   display: flex;
   flex-direction: column;
-  gap: 5px;
+  gap: 6px;
 }
 
 .form-field.full {
@@ -186,24 +209,27 @@
 .form-field input,
 .form-field select,
 .form-field textarea {
-  padding: 9px 11px;
-  border: 1px solid var(--border-strong);
+  padding: 10px 13px;
+  border: 1.5px solid var(--border-subtle);
   border-radius: var(--radius-sm);
-  background: var(--bg-card);
+  background: var(--bg-card-subtle);
   outline: none;
+  transition: border-color .2s ease, background .2s ease, box-shadow .2s ease;
 }
 
 .form-field input:focus,
 .form-field select:focus,
 .form-field textarea:focus {
   border-color: var(--accent);
+  background: var(--bg-card);
+  box-shadow: 0 0 0 4px rgba(79, 70, 229, .12);
 }
 
 .modal-footer {
   display: flex;
   justify-content: flex-end;
   gap: 10px;
-  margin-top: 20px;
+  margin-top: 22px;
 }
 
 /* ---------- Autocomplete ---------- */
@@ -214,20 +240,22 @@
 .autocomplete-list {
   display: none;
   position: absolute;
-  top: calc(100% + 4px);
+  top: calc(100% + 6px);
   left: 0;
   right: 0;
   background: var(--bg-card);
-  border: 1px solid var(--border-strong);
-  border-radius: var(--radius-sm);
+  border: 1px solid var(--border-subtle);
+  border-radius: var(--radius-md);
   box-shadow: var(--shadow-drawer);
   z-index: 80;
-  max-height: 200px;
+  max-height: 210px;
   overflow-y: auto;
+  padding: 4px;
 }
 
 .autocomplete-list.open {
   display: block;
+  animation: viewEnter .18s var(--ease-smooth);
 }
 
 .autocomplete-item {
@@ -235,20 +263,17 @@
   border: none;
   background: transparent;
   padding: 9px 12px;
+  border-radius: var(--radius-sm);
   text-align: left;
   cursor: pointer;
   display: flex;
   flex-direction: column;
   gap: 2px;
-  border-bottom: 1px solid var(--border-subtle);
-}
-
-.autocomplete-item:last-child {
-  border-bottom: none;
+  transition: background .15s ease;
 }
 
 .autocomplete-item:hover {
-  background: var(--bg-card-subtle);
+  background: var(--bg-hover);
 }
 
 .autocomplete-item strong {
@@ -276,7 +301,7 @@
 
 .unit-toggle {
   display: inline-flex;
-  border: 1px solid var(--border-strong);
+  border: 1.5px solid var(--border-subtle);
   border-left: none;
   border-radius: 0 var(--radius-sm) var(--radius-sm) 0;
   overflow: hidden;
@@ -286,15 +311,16 @@
 .unit-toggle button {
   border: none;
   background: transparent;
-  padding: 0 10px;
+  padding: 0 11px;
   font-size: 12px;
-  font-weight: 600;
+  font-weight: 700;
   color: var(--text-secondary);
   cursor: pointer;
+  transition: background .18s ease, color .18s ease;
 }
 
 .unit-toggle button.active {
-  background: var(--accent);
+  background: var(--accent-gradient);
   color: #ffffff;
 }
 
@@ -310,5 +336,9 @@
 
   .search-box {
     max-width: none;
+  }
+
+  .modal-card {
+    padding: 20px 18px;
   }
 }

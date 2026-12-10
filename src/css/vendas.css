@@ -1,5 +1,5 @@
 /* ==========================================================================
-   VENDAS & PRODUTOS — STATUS, ITENS DO PEDIDO E RESUMO FINANCEIRO
+   VENDAS & PRODUTOS — STATUS PILLS, ITENS E RESUMO FINANCEIRO
    ========================================================================== */
 
 .toolbar-filters {
@@ -11,10 +11,19 @@
 .status-badge {
   display: inline-flex;
   align-items: center;
-  padding: 4px 10px;
+  gap: 6px;
+  padding: 5px 11px;
   border-radius: 999px;
   font-size: 11.5px;
-  font-weight: 600;
+  font-weight: 700;
+}
+
+.status-badge::before {
+  content: '';
+  width: 6px;
+  height: 6px;
+  border-radius: 50%;
+  background: currentColor;
 }
 
 .status-aberto {
@@ -24,7 +33,7 @@
 
 .status-producao {
   background: var(--accent-soft);
-  color: var(--text-primary);
+  color: var(--accent);
 }
 
 .status-entregue {
@@ -38,13 +47,13 @@
 }
 
 .modal-card.modal-lg {
-  max-width: 660px;
+  max-width: 680px;
 }
 
-/* Lista de itens dentro do modal de pedido */
+/* Lista de itens dentro do modal */
 .order-items-box {
-  margin-top: 14px;
-  padding: 12px;
+  margin-top: 16px;
+  padding: 14px;
   border: 1px solid var(--border-subtle);
   border-radius: var(--radius-md);
   background: var(--bg-card-subtle);
@@ -54,19 +63,20 @@
   display: flex;
   align-items: center;
   justify-content: space-between;
-  margin-bottom: 10px;
+  margin-bottom: 12px;
 }
 
 .order-items-header strong {
-  font-size: 12.5px;
+  font-size: 11.5px;
   color: var(--text-secondary);
   text-transform: uppercase;
-  letter-spacing: 0.04em;
+  letter-spacing: .06em;
+  font-weight: 700;
 }
 
 .order-item-row {
   display: grid;
-  grid-template-columns: 1fr 78px 105px 34px;
+  grid-template-columns: 1fr 78px 110px 36px;
   gap: 8px;
   align-items: center;
   margin-bottom: 8px;
@@ -78,45 +88,55 @@
 
 .order-item-row select,
 .order-item-row input {
-  padding: 8px 9px;
-  border: 1px solid var(--border-strong);
+  padding: 9px 10px;
+  border: 1.5px solid var(--border-subtle);
   border-radius: var(--radius-sm);
   background: var(--bg-card);
   width: 100%;
+  outline: none;
+  transition: border-color .2s ease;
+}
+
+.order-item-row select:focus,
+.order-item-row input:focus {
+  border-color: var(--accent);
 }
 
 /* Resumo Bruto / Taxa / Líquido */
 .order-summary {
-  margin-top: 14px;
-  padding: 12px 14px;
+  margin-top: 16px;
+  padding: 14px 16px;
   border-radius: var(--radius-md);
-  background: var(--bg-sidebar);
+  background: linear-gradient(135deg, #f8faff 0%, #eef2ff 100%);
+  border: 1px solid rgba(99, 102, 241, .18);
   display: grid;
   grid-template-columns: repeat(3, 1fr);
-  gap: 10px;
+  gap: 12px;
 }
 
 .order-summary div {
   display: flex;
   flex-direction: column;
-  gap: 2px;
+  gap: 3px;
 }
 
 .order-summary span {
-  font-size: 11px;
-  color: var(--text-muted);
+  font-size: 1.5px;
+  color: var(--text-secondary);
   text-transform: uppercase;
-  font-weight: 600;
+  font-weight: 700;
+  letter-spacing: .04em;
 }
 
 .order-summary strong {
-  font-size: 15px;
-  font-weight: 700;
+  font-family: var(--font-display);
+  font-size: 16px;
+  font-weight: 800;
 }
 
 @media (max-width: 600px) {
   .order-item-row {
-    grid-template-columns: 1fr 70px;
+    grid-template-columns: 1fr 72px;
   }
 
   .order-summary {

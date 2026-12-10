@@ -1,29 +1,35 @@
 /* ==========================================================================
-   AUTH — TELA DE LOGIN ALHO NOBRE
+   AUTH — TELA DE LOGIN MODERNA LEAL ERP
    ========================================================================== */
 
 .auth-overlay {
   position: fixed;
   inset: 0;
   z-index: 100;
-  background: var(--bg-app);
+  background-color: var(--bg-app);
+  background-image:
+    radial-gradient(circle at 20% 20%, rgba(79, 70, 229, .14) 0%, transparent 45%),
+    radial-gradient(circle at 80% 80%, rgba(14, 165, 233, .12) 0%, transparent 45%);
   display: flex;
   align-items: center;
   justify-content: center;
   padding: 20px;
+  animation: fadeIn .25s ease;
 }
 
 .auth-card {
   width: 100%;
-  max-width: 380px;
-  background: var(--bg-card);
-  border: 1px solid var(--border-subtle);
-  border-radius: var(--radius-lg);
-  padding: 28px 24px;
+  max-width: 400px;
+  background: rgba(255, 255, 255, .94);
+  backdrop-filter: blur(16px);
+  border: 1px solid rgba(255, 255, 255, .9);
+  border-radius: var(--radius-xl);
+  padding: 32px 28px;
   box-shadow: var(--shadow-drawer);
   display: flex;
   flex-direction: column;
-  gap: 18px;
+  gap: 20px;
+  animation: modalPop .38s var(--ease-spring) both;
 }
 
 .auth-brand {
@@ -35,36 +41,41 @@
 }
 
 .auth-brand img {
-  width: 52px;
-  height: 52px;
+  width: 54px;
+  height: 54px;
   object-fit: contain;
+  border-radius: 14px;
 }
 
 .auth-brand h1 {
-  font-size: 20px;
-  font-weight: 700;
+  font-family: var(--font-display);
+  font-size: 22px;
+  font-weight: 800;
+  letter-spacing: -.02em;
 }
 
 .auth-brand p {
   font-size: 13px;
-  color: var(--text-muted);
+  color: var(--text-secondary);
 }
 
 .auth-form {
   display: flex;
   flex-direction: column;
-  gap: 12px;
+  gap: 14px;
 }
 
 .auth-error {
   font-size: 12.5px;
+  font-weight: 500;
   color: var(--negative);
   background: var(--negative-bg);
-  padding: 8px 10px;
+  padding: 10px 12px;
   border-radius: var(--radius-sm);
   display: none;
 }
 
 .auth-error.visible {
   display: block;
+  animation: viewEnter .2s ease;
 }

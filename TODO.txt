@@ -1,0 +1,13 @@
+Faz todo sentido — a base modular que você montou já facilita muito transformar o Leal ERP num produto multiempresa (SaaS) pronto para qualquer nicho.
+
+Para essa virada acontecer sem quebrar o que a Andreia já está usando hoje, existem 4 ajustes estruturais que deixam o sistema realmente flexível:
+
+Isolamento por empresa (Multi-tenant no Firestore): hoje o store.js salva tudo no documento fixo erp_dados/alho_nobre. O próximo passo é criar uma coleção empresas/{empresaId} e vincular cada login a uma empresa (usuarios/{uid}), com regras no Firestore garantindo que um cliente nunca veja os dados do outro.
+
+Listas 100% editáveis (fim das opções fixas no código): hoje canais (iFood, Keeta, Direto), categorias de despesas/compras e formas de pagamento estão escritos direto nos arquivos JS. Colocando isso dentro de db.config com uma tela de Configurações, um restaurante cria canais de delivery/salão, um depósito cria categorias de areia/cimento/frete e uma conta pessoal cria moradia/lazer/mercado.
+
+Modelos prontos ao criar conta (Presets): no cadastro de uma nova empresa, você pode oferecer um seletor de segmento (Alimentação, Depósito / Comércio, Finanças Pessoais, Em branco) que já preenche categorias, canais e nomenclaturas ideais automaticamente.
+
+Escala no banco de dados: guardar tudo em um único documento no Firestore funciona muito bem para operações pequenas (aguenta alguns milhares de registros até o limite de 1 MB por documento). Quando entrar um comércio com alto volume diário, vale migrar vendas, compras e clientes para subcoleções no Firestore.
+
+Você quer já preparar essa base de Configurações dinâmicas + Multi-empresa agora, ou prefere deixar a Andreia rodar o Leal ERP por alguns dias primeiro para validar o dia a dia?

@@ -1,5 +1,5 @@
 /* ==========================================================================
-   BALANÇO & DESPESAS — RESUMO FINANCEIRO, GRÁFICO DE PIZZA E TABELAS
+   BALANÇO & DESPESAS — KPIS ANIMADOS, PIZZA E DETALHAMENTO
    ========================================================================== */
 
 .balanco-kpis {
@@ -13,25 +13,39 @@
   background: var(--bg-card);
   border: 1px solid var(--border-subtle);
   border-radius: var(--radius-lg);
-  padding: 16px 18px;
+  padding: 18px 20px;
   box-shadow: var(--shadow-xs);
   display: flex;
   flex-direction: column;
   gap: 6px;
+  animation: viewEnter .4s var(--ease-smooth) both;
+  transition: transform .25s var(--ease-spring), box-shadow .25s ease, border-color .25s ease;
+}
+
+.balanco-kpi-card:nth-child(1) { animation-delay: .04s; }
+.balanco-kpi-card:nth-child(2) { animation-delay: .08s; }
+.balanco-kpi-card:nth-child(3) { animation-delay: .12s; }
+.balanco-kpi-card:nth-child(4) { animation-delay: .16s; }
+
+.balanco-kpi-card:hover {
+  transform: translateY(-3px);
+  box-shadow: var(--shadow-hover);
+  border-color: rgba(99, 102, 241, .28);
 }
 
 .balanco-kpi-card span {
-  font-size: 11px;
-  font-weight: 600;
+  font-size: 1.5px;
+  font-weight: 700;
   text-transform: uppercase;
-  letter-spacing: 0.04em;
+  letter-spacing: .05em;
   color: var(--text-muted);
 }
 
 .balanco-kpi-card strong {
-  font-size: 20px;
-  font-weight: 700;
-  letter-spacing: -0.02em;
+  font-family: var(--font-display);
+  font-size: 22px;
+  font-weight: 800;
+  letter-spacing: -.03em;
 }
 
 .balanco-grid {
@@ -43,7 +57,7 @@
 
 .pie-canvas-wrap {
   position: relative;
-  height: 260px;
+  height: 270px;
   display: flex;
   align-items: center;
   justify-content: center;
@@ -59,21 +73,29 @@
   display: flex;
   align-items: center;
   justify-content: space-between;
-  padding: 10px 12px;
+  padding: 12px 14px;
   border-radius: var(--radius-md);
   background: var(--bg-card-subtle);
   border: 1px solid var(--border-subtle);
+  transition: transform .2s var(--ease-spring), background .2s ease, border-color .2s ease;
+}
+
+.cat-breakdown-item:hover {
+  transform: translateX(4px);
+  background: var(--bg-card);
+  border-color: var(--accent-light);
 }
 
 .cat-breakdown-left {
   display: flex;
   align-items: center;
   gap: 10px;
+  font-weight: 500;
 }
 
 .cat-dot {
-  width: 10px;
-  height: 10px;
+  width: 11px;
+  height: 11px;
   border-radius: 50%;
   flex-shrink: 0;
 }
@@ -84,7 +106,8 @@
 
 .cat-breakdown-right strong {
   display: block;
-  font-size: 13.5px;
+  font-size: 14px;
+  font-weight: 700;
 }
 
 .cat-breakdown-right span {

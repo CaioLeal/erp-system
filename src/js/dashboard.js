@@ -5,6 +5,7 @@
 import Chart from 'chart.js/auto';
 import { db, saveState, subscribe, formatBRL } from './store.js';
 import { openVendaModal, renderVendas } from './vendas.js';
+import { esc } from './security.js';
 
 let barChart = null;
 let lineChart = null;
@@ -133,10 +134,10 @@ export function renderDashboard() {
           ${pedidosHoje
             .map(
               (p) => `
-            <button type="button" class="today-item ${p.id === selectedVendaId ? 'selected' : ''}" data-pick-venda="${p.id}">
+            <button type="button" class="today-item ${p.id === selectedVendaId ? 'selected' : ''}" data-pick-venda="${esc(p.id)}">
               <div>
-                <strong>${p.numero} • ${p.clienteNome}</strong>
-                <span>${p.canal} • ${p.pagamento}</span>
+                <strong>${esc(p.numero)} • ${esc(p.clienteNome)}</strong>
+                <span>${esc(p.canal)} • ${esc(p.pagamento)}</span>
               </div>
               <strong class="text-positive">${formatBRL(p.liquido)}</strong>
             </button>
@@ -156,13 +157,13 @@ export function renderDashboard() {
           : `
         <div class="detail-box">
           <div class="detail-meta">
-            <span class="badge">${vendaSelecionada.numero}</span>
-            <span class="badge">${vendaSelecionada.canal}</span>
+            <span class="badge">${esc(vendaSelecionada.numero)}</span>
+            <span class="badge">${esc(vendaSelecionada.canal)}</span>
             <strong class="text-positive">${formatBRL(vendaSelecionada.liquido)}</strong>
           </div>
           <div>
-            <strong>${vendaSelecionada.clienteNome}</strong>
-            <div class="cell-sub">${vendaSelecionada.itens?.length || 0} item(ns) • Pagamento: ${vendaSelecionada.pagamento}</div>
+            <strong>${esc(vendaSelecionada.clienteNome)}</strong>
+            <div class="cell-sub">${vendaSelecionada.itens?.length || 0} item(ns) • Pagamento: ${esc(vendaSelecionada.pagamento)}</div>
           </div>
           <div class="form-field">
             <label>Alterar status rápido</label>
@@ -236,7 +237,7 @@ function renderCharts(weekISOs, vendasSemana) {
       type: 'bar',
       data: {
         labels,
-        datasets: [{ data: counts, backgroundColor: '#2c2b28', borderRadius: 4, barThickness: 14 }],
+        datasets: [{ data: counts, backgroundColor: '#4f46e5', borderRadius: 6, barThickness: 14 }],
       },
       options: {
         responsive: true,
@@ -244,7 +245,7 @@ function renderCharts(weekISOs, vendasSemana) {
         plugins: { legend: { display: false } },
         scales: {
           x: { grid: { display: false } },
-          y: { beginAtZero: true, ticks: { stepSize: 1 }, grid: { color: '#ece9e2' } },
+          y: { beginAtZero: true, ticks: { stepSize: 1 }, grid: { color: '#e6ecf5' } },
         },
       },
     });
@@ -258,8 +259,8 @@ function renderCharts(weekISOs, vendasSemana) {
       data: {
         labels,
         datasets: [
-          { label: 'Realizado', data: acumulado, borderColor: '#2c2b28', backgroundColor: '#2c2b28', tension: 0.25, pointRadius: 3 },
-          { label: 'Meta semanal', data: metaLinha, borderColor: '#9c9588', borderDash: [5, 5], pointRadius: 0, fill: false },
+          { label: 'Realizado', data: acumulado, borderColor: '#4f46e5', backgroundColor: '#4f46e5', tension: 0.25, pointRadius: 3 },
+          { label: 'Meta semanal', data: metaLinha, borderColor: '#94a3b8', borderDash: [5, 5], pointRadius: 0, fill: false },
         ],
       },
       options: {
@@ -268,7 +269,7 @@ function renderCharts(weekISOs, vendasSemana) {
         plugins: { legend: { display: false } },
         scales: {
           x: { grid: { display: false } },
-          y: { beginAtZero: true, grid: { color: '#ece9e2' } },
+          y: { beginAtZero: true, grid: { color: '#e6ecf5' } },
         },
       },
     });
@@ -311,8 +312,8 @@ export function renderAgenda(dateObj) {
     .map(
       (it) => `
     <div class="agenda-card">
-      <strong class="${it.cls}">${it.titulo}</strong>
-      <span>${it.sub}</span>
+      <strong class="${it.cls}">${esc(it.titulo)}</strong>
+      <span>${esc(it.sub)}</span>
     </div>
   `
     )

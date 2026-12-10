@@ -3,6 +3,7 @@
    ========================================================================== */
 
 import { formatBRL } from './store.js';
+import { esc } from './security.js';
 
 // (11) 99999-9999 ou (11) 9999-9999
 export function formatPhone(value = '') {
@@ -21,7 +22,7 @@ export function attachPhoneMask(input) {
   });
 }
 
-// Converte "R$ 10,50" ou "10.5" ou "10" em número (10.5)
+// Converte "R$ 10,50" ou "1.5" ou "10" em número (1.5)
 export function parseMoney(value) {
   if (typeof value === 'number') return value;
   const clean = String(value || '')
@@ -55,7 +56,7 @@ export function attachMoneyMask(input, onChange) {
   input.addEventListener('blur', format);
 }
 
-// Autocomplete com sugestões clicáveis (funciona igual no desktop e mobile)
+// Autocomplete com sugestões clicáveis (protegido contra XSS)
 export function attachAutocomplete(input, getItems, onSelect) {
   if (!input) return;
   const wrap = document.createElement('div');
@@ -80,8 +81,8 @@ export function attachAutocomplete(input, getItems, onSelect) {
       .map(
         (m, idx) => `
       <button type="button" class="autocomplete-item" data-idx="${idx}">
-        <strong>${m.label}</strong>
-        ${m.sub ? `<span>${m.sub}</span>` : ''}
+        <strong>${esc(m.label)}</strong>
+        ${m.sub ? `<span>${esc(m.sub)}</span>` : ''}
       </button>
     `
       )

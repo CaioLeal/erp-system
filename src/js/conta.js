@@ -13,6 +13,7 @@ import {
 } from 'firebase/auth';
 import { auth, firebaseConfig } from './firebase.js';
 import { doLogout } from './auth.js';
+import { esc } from './security.js';
 
 export function initConta() {
   renderConta();
@@ -40,7 +41,7 @@ export function renderConta() {
       <!-- Card 1: Alterar senha -->
       <article class="card">
         <h2 class="card-title">Minha conta</h2>
-        <p class="subtitle" style="margin-bottom: 16px;">Conectado como: <strong>${emailAtual}</strong></p>
+        <p class="subtitle" style="margin-bottom: 16px;">Conectado como: <strong>${esc(emailAtual)}</strong></p>
 
         <form id="form-alterar-senha" class="auth-form">
           <div class="form-field">
@@ -64,7 +65,7 @@ export function renderConta() {
       <article class="card">
         <h2 class="card-title">Registrar novo usuário</h2>
         <p class="subtitle" style="margin-bottom: 16px;">
-          Crie um novo login para outra pessoa acessar o ERP do Alho Nobre.
+          Crie um novo login para outra pessoa acessar o Leal ERP.
         </p>
 
         <form id="form-novo-usuario" class="auth-form">
@@ -128,7 +129,7 @@ export function renderConta() {
     }
   });
 
-  // Registrar novo usuário sem deslogar a Andreia
+  // Registrar novo usuário sem deslogar quem está usando
   container.querySelector('#form-novo-usuario')?.addEventListener('submit', async (e) => {
     e.preventDefault();
     const form = e.target;

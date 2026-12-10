@@ -21,7 +21,7 @@ let endDate = initialRange.end;
 let pieChartInstance = null;
 
 // Paleta neutra + terrosa suave para o gráfico de pizza
-const PIE_COLORS = ['#2c2b28', '#6b675e', '#9c9588', '#4f6d5a', '#a36b4f', '#7c6f64', '#b8b2a6'];
+const PIE_COLORS = ['#4f46e5', '#6366f1', '#0ea5e9', '#10b981', '#f59e0b', '#ec4899', '#8b5cf6'];
 
 export function initBalanco() {
   renderBalanco();
@@ -222,7 +222,7 @@ function exportBalancoPDF(data) {
   else if (endDate) periodoLabel = `Até ${formatDateBR(endDate)}`;
 
   doc.setFontSize(18);
-  doc.text('Alho Nobre — Balanço Financeiro', 14, 20);
+  doc.text('LERP — Balanço Financeiro', 14, 20);
   doc.setFontSize(10);
   doc.setTextColor(100);
   doc.text(`Período: ${periodoLabel}  |  Gerado em: ${new Date().toLocaleDateString('pt-BR')}`, 14, 27);

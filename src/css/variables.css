@@ -1,50 +1,64 @@
 /* ==========================================================================
-   VARIABLES — PALETA NEUTRA ALHO NOBRE ERP
+   VARIABLES — LEAL ERP (MODERNO, SUAVE E ARREDONDADO)
    ========================================================================== */
 
 :root {
   /* Superfícies */
-  --bg-app: #f6f5f2;
-  --bg-sidebar: #efede8;
+  --bg-app: #f2f5fa;
+  --bg-sidebar: rgba(255, 255, 255, .88);
   --bg-card: #ffffff;
-  --bg-card-subtle: #f9f8f6;
-  --bg-hover: #e7e4dd;
-  --bg-active: #e2dfd7;
+  --bg-card-subtle: #f7f9fc;
+  --bg-hover: #eef2ff;
+  --bg-active: #e0e7ff;
 
   /* Textos */
-  --text-primary: #1f1f1d;
-  --text-secondary: #5c5b57;
-  --text-muted: #8a8882;
+  --text-primary: #0f172a;
+  --text-secondary: #475569;
+  --text-muted: #94a3b8;
 
   /* Bordas */
-  --border-subtle: #e5e2db;
-  --border-strong: #d3cfc6;
+  --border-subtle: #e6ecf5;
+  --border-strong: #cbd5e1;
 
-  /* Acento neutro / marca */
-  --accent: #2c2b28;
-  --accent-hover: #181816;
-  --accent-soft: #ebe8e1;
+  /* Acento principal (Indigo moderno) */
+  --accent: #4f46e5;
+  --accent-hover: #4338ca;
+  --accent-light: #6366f1;
+  --accent-soft: #eef2ff;
+  --accent-gradient: linear-gradient(135deg, #4f46e5 0%, #6366f1 100%);
+  --accent-glow: 0 8px 20px -4px rgba(79, 70, 229, .35);
 
-  /* Semânticas (discretas para financeiro) */
-  --positive: #2e6f40;
-  --positive-bg: #eaf4ed;
-  --negative: #a63a3a;
-  --negative-bg: #faeaea;
-  --warning: #9a6700;
-  --warning-bg: #fdf5e6;
+  /* Semânticas */
+  --positive: #059669;
+  --positive-bg: #ecfdf5;
+  --negative: #e11d48;
+  --negative-bg: #fff1f2;
+  --warning: #d97706;
+  --warning-bg: #fffbeb;
 
   /* Dimensões do Layout */
-  --sidebar-w: 224px;
-  --right-panel-w: 300px;
-  --topbar-h: 56px;
+  --sidebar-w: 242px;
+  --right-panel-w: 312px;
+  --topbar-h: 62px;
+  --shell-gap: 16px;
 
-  /* Raios e Sombras */
-  --radius-sm: 6px;
-  --radius-md: 10px;
-  --radius-lg: 14px;
-  --shadow-xs: 0 1px 2px rgba(20, 20, 18, 0.04);
-  --shadow-drawer: 0 12px 32px rgba(0, 0, 0, 0.14);
+  /* Raios Generosos */
+  --radius-sm: 10px;
+  --radius-md: 14px;
+  --radius-lg: 20px;
+  --radius-xl: 24px;
+
+  /* Sombras Suaves */
+  --shadow-xs: 0 2px 10px rgba(15, 23, 42, .04);
+  --shadow-sm: 0 8px 24px -6px rgba(15, 23, 42, .07);
+  --shadow-hover: 0 14px 30px -8px rgba(79, 70, 229, .14);
+  --shadow-drawer: 0 20px 50px rgba(15, 23, 42, .18);
+
+  /* Curvas de Animação */
+  --ease-smooth: cubic-bezier(.22, 1, .36, 1);
+  --ease-spring: cubic-bezier(.34, 1.56, .64, 1);
 
   /* Tipografia */
   --font-sans: 'Inter', system-ui, -apple-system, sans-serif;
+  --font-display: 'Plus Jakarta Sans', 'Inter', system-ui, sans-serif;
 }

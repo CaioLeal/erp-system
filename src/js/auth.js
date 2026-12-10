@@ -1,5 +1,5 @@
 /* ==========================================================================
-   AUTH — LOGIN, LOGOUT E EXPIRAÇÃO AUTOMÁTICA DE 2 HORAS
+   AUTH — LOGIN, LOGOUT, ANTI-FORÇA BRUTA E EXPIRAÇÃO AUTOMÁTICA DE 2 HORAS
    ========================================================================== */
 
 import { onAuthStateChanged, signInWithEmailAndPassword, signOut } from 'firebase/auth';
@@ -10,6 +10,8 @@ const SESSION_KEY = 'alho_nobre_session_start';
 const SESSION_LIMIT_MS = 2 * 60 * 60 * 1000; // 2 horas
 
 let sessionTimer = null;
+let failedAttempts = 0;
+let lockUntil = 0;
 
 export async function doLogout(expired = false) {
   localStorage.removeItem(SESSION_KEY);
@@ -17,6 +19,7 @@ export async function doLogout(expired = false) {
     clearInterval(sessionTimer);
     sessionTimer = null;
   }
+  clearSession();
   await signOut(auth);
   if (expired) {
     alert('Sua sessão expirou após 2 horas. Faça login novamente.');
@@ -64,8 +67,8 @@ export function initAuth(onReady) {
     overlay.innerHTML = `
       <div class="auth-card">
         <div class="auth-brand">
-          <img src="/logo-alho-nobre.png" alt="Alho Nobre" onerror="this.style.display='none'" />
-          <h1>Alho Nobre ERP</h1>
+          <img src="/logo-alho-nobre.png" alt="Leal ERP" onerror="this.style.display='none'" />
+          <h1>LERP</h1>
           <p>Entre com seu e-mail e senha para acessar.</p>
         </div>
         <form class="auth-form" id="form-login">
@@ -91,6 +94,13 @@ export function initAuth(onReady) {
       const submitBtn = overlay.querySelector('#btn-login-submit');
       const { email, password } = Object.fromEntries(new FormData(e.target));
 
+      if (Date.now() < lockUntil) {
+        const secs = Math.ceil((lockUntil - Date.now()) / 1000);
+        errEl.textContent = `Muitas tentativas. Aguarde ${secs}s para tentar novamente.`;
+        errEl.classList.add('visible');
+        return;
+      }
+
       errEl.classList.remove('visible');
       submitBtn.disabled = true;
       submitBtn.textContent = 'Entrando...';
@@ -98,8 +108,17 @@ export function initAuth(onReady) {
       try {
         localStorage.setItem(SESSION_KEY, String(Date.now()));
         await signInWithEmailAndPassword(auth, email.trim(), password);
+        failedAttempts = 0;
+        lockUntil = 0;
       } catch {
-        errEl.textContent = 'E-mail ou senha incorretos.';
+        failedAttempts++;
+        if (failedAttempts >= 5) {
+          lockUntil = Date.now() + 30_000; // trava 30 segundos
+          failedAttempts = 0;
+          errEl.textContent = 'Muitas tentativas incorretas. Aguarde 30s.';
+        } else {
+          errEl.textContent = 'E-mail ou senha incorretos.';
+        }
         errEl.classList.add('visible');
         submitBtn.disabled = false;
         submitBtn.textContent = 'Entrar';
@@ -128,10 +147,12 @@ export function initAuth(onReady) {
       overlay = null;
     }
 
-    await loadFromCloud(user.uid);
-    if (!initialized) {
-      initialized = true;
-      onReady();
+    try {
+      await loadFromCloud(user.uid);
+    } catch (err) {
+      console.error('E-MAIL LOGADO BLOQUEADO:', user.email, err);
+      alert(`Acesso negado no Firestore para o e-mail: ${user.email}`);
+      return;
     }
   });
 }

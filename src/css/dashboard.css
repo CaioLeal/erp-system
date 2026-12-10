@@ -1,5 +1,5 @@
 /* ==========================================================================
-   DASHBOARD — GRID DE CARDS E KPIS
+   DASHBOARD — CARDS ANIMADOS, KPIS E DETALHES INTERATIVOS
    ========================================================================== */
 
 .dashboard-grid {
@@ -7,6 +7,17 @@
   grid-template-columns: repeat(2, minmax(0, 1fr));
   gap: 16px;
 }
+
+/* Entrada em cascata suave nos cards */
+.dashboard-grid .card {
+  animation: viewEnter .42s var(--ease-smooth) both;
+}
+.dashboard-grid .card:nth-child(1) { animation-delay: .03s; }
+.dashboard-grid .card:nth-child(2) { animation-delay: .07s; }
+.dashboard-grid .card:nth-child(3) { animation-delay: .11s; }
+.dashboard-grid .card:nth-child(4) { animation-delay: .15s; }
+.dashboard-grid .card:nth-child(5) { animation-delay: .19s; }
+.dashboard-grid .card:nth-child(6) { animation-delay: .23s; }
 
 .kpi-row {
   display: flex;
@@ -24,38 +35,38 @@
 .kpi {
   display: flex;
   flex-direction: column;
-  gap: 2px;
+  gap: 3px;
 }
 
 .kpi strong {
-  font-size: 22px;
-  font-weight: 700;
-  letter-spacing: -0.02em;
+  font-family: var(--font-display);
+  font-size: 24px;
+  font-weight: 800;
+  letter-spacing: -.03em;
 }
 
 .kpi span {
-  font-size: 10.5px;
-  font-weight: 600;
+  font-size: 1.5px;
+  font-weight: 700;
   color: var(--text-muted);
-  letter-spacing: 0.04em;
+  letter-spacing: .05em;
 }
 
 .chart-placeholder {
-  height: 130px;
+  height: 140px;
   display: flex;
   align-items: center;
   justify-content: center;
   background: var(--bg-card-subtle);
-  border: 1px dashed var(--border-subtle);
+  border: 1.5px dashed var(--border-strong);
   border-radius: var(--radius-md);
   color: var(--text-muted);
   font-size: 12.5px;
 }
 
-/* ---------- Gráficos e Listas do Painel ---------- */
 .chart-box {
   position: relative;
-  height: 150px;
+  height: 155px;
   width: 100%;
 }
 
@@ -63,33 +74,44 @@
 .agenda-list {
   display: flex;
   flex-direction: column;
-  gap: 8px;
+  gap: 9px;
 }
 
 .today-item {
   width: 100%;
   text-align: left;
   background: var(--bg-card-subtle);
-  border: 1px solid var(--border-subtle);
+  border: 1.5px solid var(--border-subtle);
   border-radius: var(--radius-md);
-  padding: 10px 12px;
+  padding: 12px 14px;
   cursor: pointer;
   display: flex;
   align-items: center;
   justify-content: space-between;
   gap: 10px;
-  transition: border-color 0.15s ease, background 0.15s ease;
+  transition:
+    transform .2s var(--ease-spring),
+    border-color .2s ease,
+    background .2s ease,
+    box-shadow .2s ease;
 }
 
-.today-item:hover,
+.today-item:hover {
+  transform: translateX(4px);
+  border-color: var(--accent-light);
+  background: var(--bg-card);
+  box-shadow: var(--shadow-xs);
+}
+
 .today-item.selected {
   border-color: var(--accent);
-  background: var(--bg-card);
+  background: var(--accent-soft);
+  box-shadow: 0 4px 14px rgba(79, 70, 229, .12);
 }
 
 .today-item strong {
   display: block;
-  font-size: 13px;
+  font-size: 13.5px;
 }
 
 .today-item span {
@@ -100,7 +122,8 @@
 .detail-box {
   display: flex;
   flex-direction: column;
-  gap: 12px;
+  gap: 14px;
+  animation: fadeIn .25s ease;
 }
 
 .detail-meta {
@@ -120,10 +143,17 @@
   background: var(--bg-card);
   border: 1px solid var(--border-subtle);
   border-radius: var(--radius-md);
-  padding: 10px 12px;
+  padding: 11px 13px;
   display: flex;
   flex-direction: column;
   gap: 3px;
+  box-shadow: var(--shadow-xs);
+  transition: transform .2s var(--ease-spring), border-color .2s ease;
+}
+
+.agenda-card:hover {
+  transform: translateY(-2px);
+  border-color: var(--accent-light);
 }
 
 .agenda-card strong {
@@ -137,7 +167,18 @@
 
 .kpi-editable {
   cursor: pointer;
-  border-bottom: 1px dashed var(--border-strong);
+  border-bottom: 1.5px dashed var(--accent-light);
+  transition: color .18s ease;
+}
+
+.kpi-editable:hover {
+  color: var(--accent);
+}
+
+@media (max-width: 1366px) {
+  .kpi strong {
+    font-size: 20px;
+  }
 }
 
 @media (max-width: 960px) {

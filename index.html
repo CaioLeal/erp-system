@@ -3,13 +3,13 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>Alho Nobre — Gestão ERP</title>
+  <title>Leal ERP — Gestão Inteligente</title>
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
-  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet" />
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Plus+Jakarta+Sans:wght@600;700;800&display=swap" rel="stylesheet" />
   <link href="https://fonts.googleapis.com/css2?family=Material+Symbols+Rounded:opsz,wght,FILL,GRAD@20,400,0,0" rel="stylesheet" />
 
-  <link rel="stylesheet" href="src/css/style.css">
+  <link rel="stylesheet" href="src/css/style.css" />
 </head>
 <body>
   <!-- Barra superior exclusiva para Tablet/Mobile -->
@@ -18,8 +18,8 @@
       <span class="material-symbols-rounded">menu</span>
     </button>
     <div class="mobile-brand">
-      <img src="/logo-alho-nobre.png" alt="Alho Nobre" onerror="this.style.display='none'" />
-      <span>Alho Nobre</span>
+      <span class="brand-mark small">L</span>
+      <span>Leal ERP</span>
     </div>
     <button class="icon-btn" id="btn-open-agenda" aria-label="Abrir agenda">
       <span class="material-symbols-rounded">calendar_month</span>
@@ -34,10 +34,10 @@
     <aside class="sidebar" id="sidebar">
       <div class="sidebar-header">
         <div class="brand">
-          <img src="/logo-alho-nobre.png" alt="Logo Alho Nobre" class="brand-logo" onerror="this.style.display='none'" />
+          <div class="brand-mark">L</div>
           <div class="brand-text">
-            <strong>Alho Nobre</strong>
-            <span>Gestão ERP</span>
+            <strong>LERP</strong>
+            <span>Gestão Inteligente</span>
           </div>
         </div>
         <button class="icon-btn close-drawer-btn" id="btn-close-menu" aria-label="Fechar menu">
@@ -51,14 +51,6 @@
           <button class="nav-item active" data-section="dashboard">
             <span class="material-symbols-rounded">grid_view</span>
             <span>Início</span>
-          </button>
-        </div>
-
-      <div class="nav-group">
-          <span class="nav-label">Sistema</span>
-          <button class="nav-item" data-section="conta">
-            <span class="material-symbols-rounded">manage_accounts</span>
-            <span>Conta & Usuários</span>
           </button>
         </div>
 
@@ -101,6 +93,14 @@
             <span>Balanço & PDF</span>
           </button>
         </div>
+
+        <div class="nav-group">
+          <span class="nav-label">Sistema</span>
+          <button class="nav-item" data-section="conta">
+            <span class="material-symbols-rounded">manage_accounts</span>
+            <span>Conta & Usuários</span>
+          </button>
+        </div>
       </nav>
 
       <div class="sidebar-footer">
@@ -113,12 +113,11 @@
 
     <!-- ==================== CONTEÚDO CENTRAL ==================== -->
     <main class="main-content" id="main-content">
-      <!-- As seções serão renderizadas/alternadas aqui -->
       <section class="view-section active" id="view-dashboard">
         <header class="page-header">
           <div>
             <h1 id="greeting-title">Bom dia!</h1>
-            <p class="subtitle" id="greeting-subtitle">Resumo operacional do Alho Nobre hoje.</p>
+            <p class="subtitle" id="greeting-subtitle">Resumo operacional do Leal ERP hoje.</p>
           </div>
           <button class="btn-secondary only-tablet-btn" id="btn-toggle-agenda-tablet">
             <span class="material-symbols-rounded">calendar_month</span>
@@ -207,7 +206,8 @@
       </div>
 
       <button class="btn-primary full-width" id="btn-quick-venda">
-        + Novo pedido de venda
+        <span class="material-symbols-rounded">add</span>
+        Novo pedido de venda
       </button>
 
       <div class="day-agenda">

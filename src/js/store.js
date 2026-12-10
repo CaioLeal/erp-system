@@ -63,6 +63,9 @@ export async function loadFromCloud(userId) {
 
 export function clearSession() {
   currentUserId = null;
+  localStorage.removeItem(STORAGE_KEY);
+  Object.assign(db, structuredClone(defaultState));
+  notify();
 }
 
 export function saveState() {
