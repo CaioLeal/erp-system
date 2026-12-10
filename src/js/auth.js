@@ -67,7 +67,7 @@ export function initAuth(onReady) {
     overlay.innerHTML = `
       <div class="auth-card">
         <div class="auth-brand">
-          <img src="/logo-alho-nobre.png" alt="Leal ERP" onerror="this.style.display='none'" />
+          <div class="brand-mark">L</div>
           <h1>LERP</h1>
           <p>Entre com seu e-mail e senha para acessar.</p>
         </div>
@@ -150,9 +150,12 @@ export function initAuth(onReady) {
     try {
       await loadFromCloud(user.uid);
     } catch (err) {
-      console.error('E-MAIL LOGADO BLOQUEADO:', user.email, err);
-      alert(`Acesso negado no Firestore para o e-mail: ${user.email}`);
-      return;
+      console.error('Erro ao carregar dados do Firestore:', err);
+    }
+
+    if (!initialized) {
+      initialized = true;
+      onReady();
     }
   });
 }
