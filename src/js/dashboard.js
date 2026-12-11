@@ -259,7 +259,7 @@ function renderCharts(weekISOs, vendasSemana) {
       data: {
         labels,
         datasets: [
-          { label: 'Realizado', data: acumulado, borderColor: '#4f46e5', backgroundColor: '#4f46e5', tension: 0.25, pointRadius: 3 },
+          { label: 'Realizado', data: acumulado, borderColor: '#4f46e5', backgroundColor: '#4f46e5', tension: .25, pointRadius: 3 },
           { label: 'Meta semanal', data: metaLinha, borderColor: '#94a3b8', borderDash: [5, 5], pointRadius: 0, fill: false },
         ],
       },

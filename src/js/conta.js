@@ -11,7 +11,8 @@ import {
   createUserWithEmailAndPassword,
   signOut,
 } from 'firebase/auth';
-import { auth, firebaseConfig } from './firebase.js';
+import { doc, setDoc } from 'firebase/firestore';
+import { auth, firestore, firebaseConfig } from './firebase.js';
 import { doLogout } from './auth.js';
 import { esc } from './security.js';
 
@@ -129,13 +130,14 @@ export function renderConta() {
     }
   });
 
-  // Registrar novo usuário sem deslogar quem está usando
+  // Registrar novo usuário sem deslogar quem está usando + liberar acesso no Firestore
   container.querySelector('#form-novo-usuario')?.addEventListener('submit', async (e) => {
     e.preventDefault();
     const form = e.target;
     const msgEl = container.querySelector('#msg-novo-user');
     const btn = container.querySelector('#btn-criar-user');
     const { email, password } = Object.fromEntries(new FormData(form));
+    const novoEmail = email.trim().toLowerCase();
 
     msgEl.classList.remove('visible');
     msgEl.style.color = '';
@@ -147,10 +149,17 @@ export function renderConta() {
     try {
       secondaryApp = initializeApp(firebaseConfig, `secondary-${Date.now()}`);
       const secondaryAuth = getAuth(secondaryApp);
-      await createUserWithEmailAndPassword(secondaryAuth, email.trim(), password);
+      await createUserWithEmailAndPassword(secondaryAuth, novoEmail, password);
       await signOut(secondaryAuth);
 
-      msgEl.textContent = `Usuário ${email.trim()} cadastrado com sucesso!`;
+      // Autoriza automaticamente o novo e-mail no Firestore
+      await setDoc(doc(firestore, 'usuarios_autorizados', novoEmail), {
+        email: novoEmail,
+        criadoPor: auth.currentUser?.email || '',
+        criadoEm: new Date().toISOString(),
+      });
+
+      msgEl.textContent = `Usuário ${novoEmail} cadastrado e liberado com sucesso!`;
       msgEl.style.color = 'var(--positive)';
       msgEl.style.background = 'var(--positive-bg)';
       msgEl.classList.add('visible');
