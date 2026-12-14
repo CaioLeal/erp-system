@@ -179,6 +179,7 @@ export function openVendaModal(venda = null, isCopy = false) {
 
   let descontoTipo = venda?.descontoTipo || 'R$';
   let taxaTipo = venda?.taxaTipo || 'R$';
+  let taxaCartaoTipo = venda?.taxaCartaoTipo || '%';
   const statusInicial = !isCopy && venda?.status ? venda.status : 'aberto';
 
   const backdrop = document.createElement('div');
@@ -238,6 +239,17 @@ export function openVendaModal(venda = null, isCopy = false) {
             </div>
           </div>
 
+          <div class="form-field" id="field-taxa-cartao" style="${venda?.pagamento === 'Cartão' ? '' : 'display:none;'}">
+            <label>Taxa do cartão</label>
+            <div class="input-toggle-group">
+              <input id="venda-taxa-cartao" type="text" value="${venda?.taxaCartaoValor ?? 0}" />
+              <div class="unit-toggle" id="toggle-taxa-cartao">
+                <button type="button" data-unit="R$" class="${taxaCartaoTipo === 'R$' ? 'active' : ''}">R$</button>
+                <button type="button" data-unit="%" class="${taxaCartaoTipo === '%' ? 'active' : ''}">%</button>
+              </div>
+            </div>
+          </div>
+
           <div class="form-field full">
             <label>Status</label>
             <select name="status">
@@ -280,6 +292,16 @@ export function openVendaModal(venda = null, isCopy = false) {
   const clienteInput = backdrop.querySelector('#venda-cliente-input');
   const descontoInput = backdrop.querySelector('#venda-desconto');
   const taxaInput = backdrop.querySelector('#venda-taxa');
+  const pagamentoSelect = backdrop.querySelector('select[name="pagamento"]');
+  const fieldTaxaCartao = backdrop.querySelector('#field-taxa-cartao');
+  const taxaCartaoInput = backdrop.querySelector('#venda-taxa-cartao');
+
+  pagamentoSelect.addEventListener('change', () => {
+    const isCartao = pagamentoSelect.value === 'Cartão';
+    fieldTaxaCartao.style.display = isCartao ? '' : 'none';
+    if (!isCartao) taxaCartaoInput.value = '0';
+    updateSummary();
+  });
   const itensListEl = backdrop.querySelector('#venda-itens-list');
 
   // Autocomplete de clientes (preenche o canal automaticamente ao escolher)
@@ -290,22 +312,27 @@ export function openVendaModal(venda = null, isCopy = false) {
   );
 
   function calcTotals() {
-    const bruto = itens.reduce((acc, it) => acc + (Number(it.qtd) || 0) * (Number(it.precoUnit) || 0), 0);
-    const descVal = parseMoney(descontoInput.value);
-    const desconto = descontoTipo === '%' ? (bruto * descVal) / 100 : descVal;
-    const baseAposDesc = Math.max(0, bruto - desconto);
-    const taxaVal = parseMoney(taxaInput.value);
-    const taxa = taxaTipo === '%' ? (baseAposDesc * taxaVal) / 100 : taxaVal;
-    const liquido = Math.max(0, baseAposDesc - taxa);
-    return { bruto, desconto, descontoValor: descVal, taxa, taxaValor: taxaVal, liquido };
-  }
+  const bruto = itens.reduce((acc, it) => acc + (Number(it.qtd) || 0) * (Number(it.precoUnit) || 0), 0);
+  const descVal = parseMoney(descontoInput.value);
+  const desconto = descontoTipo === '%' ? (bruto * descVal) / 100 : descVal;
+  const baseAposDesc = Math.max(0, bruto - desconto);
+  const taxaVal = parseMoney(taxaInput.value);
+  const taxa = taxaTipo === '%' ? (baseAposDesc * taxaVal) / 100 : taxaVal;
+  const isCartao = pagamentoSelect.value === 'Cartão';
+  const taxaCartaoVal = isCartao ? parseMoney(taxaCartaoInput.value) : 0;
+  const taxaCartao = isCartao
+    ? (taxaCartaoTipo === '%' ? (baseAposDesc * taxaCartaoVal) / 100 : taxaCartaoVal)
+    : 0;
+  const liquido = Math.max(0, baseAposDesc - taxa - taxaCartao);
+  return { bruto, desconto, descontoValor: descVal, taxa, taxaValor: taxaVal, taxaCartao, taxaCartaoValor: taxaCartaoVal, liquido };
+}
 
-  function updateSummary() {
-    const t = calcTotals();
-    backdrop.querySelector('#sum-bruto').textContent = formatBRL(t.bruto);
-    backdrop.querySelector('#sum-deducoes').textContent = formatBRL(t.desconto + t.taxa);
-    backdrop.querySelector('#sum-liquido').textContent = formatBRL(t.liquido);
-  }
+function updateSummary() {
+  const t = calcTotals();
+  backdrop.querySelector('#sum-bruto').textContent = formatBRL(t.bruto);
+  backdrop.querySelector('#sum-deducoes').textContent = formatBRL(t.desconto + t.taxa + t.taxaCartao);
+  backdrop.querySelector('#sum-liquido').textContent = formatBRL(t.liquido);
+}
 
   function setupToggle(toggleId, inputEl, getType, setType) {
     const wrap = backdrop.querySelector(toggleId);
@@ -335,6 +362,7 @@ export function openVendaModal(venda = null, isCopy = false) {
 
   setupToggle('#toggle-desconto', descontoInput, () => descontoTipo, (v) => { descontoTipo = v; });
   setupToggle('#toggle-taxa', taxaInput, () => taxaTipo, (v) => { taxaTipo = v; });
+  setupToggle('#toggle-taxa-cartao', taxaCartaoInput, () => taxaCartaoTipo, (v) => { taxaCartaoTipo = v; });
 
   function renderItens() {
     itensListEl.innerHTML = itens
@@ -416,6 +444,9 @@ export function openVendaModal(venda = null, isCopy = false) {
       bruto: t.bruto,
       liquido: t.liquido,
       itens: structuredClone(itens),
+      taxaCartaoTipo,
+      taxaCartaoValor: t.taxaCartaoValor,
+      taxaCartao: t.taxaCartao
     };
 
     if (venda && !isCopy) {

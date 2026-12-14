@@ -1,5 +1,5 @@
 /* ==========================================================================
-   CONTA & USUÁRIOS — ALTERAR SENHA, LOGOUT E CADASTRAR NOVOS USUÁRIOS
+   CONTA & USUÁRIOS — SENHA, NOVOS USUÁRIOS E DADOS DA EMPRESA
    ========================================================================== */
 
 import { initializeApp, deleteApp } from 'firebase/app';
@@ -13,6 +13,7 @@ import {
 } from 'firebase/auth';
 import { doc, setDoc } from 'firebase/firestore';
 import { auth, firestore, firebaseConfig } from './firebase.js';
+import { db, saveState } from './store.js';
 import { doLogout } from './auth.js';
 import { esc } from './security.js';
 
@@ -30,7 +31,7 @@ export function renderConta() {
     <header class="page-header">
       <div>
         <h1>Conta & Usuários</h1>
-        <p class="subtitle">Altere sua senha ou cadastre novos acessos para o ERP.</p>
+        <p class="subtitle">Altere sua senha, cadastre acessos e configure os dados da empresa para o PDF.</p>
       </div>
       <button class="btn-secondary btn-danger-ghost" id="btn-conta-logout">
         <span class="material-symbols-rounded">logout</span>
@@ -80,6 +81,45 @@ export function renderConta() {
           </div>
           <div class="auth-error" id="msg-novo-user"></div>
           <button type="submit" class="btn-primary" id="btn-criar-user">Cadastrar usuário</button>
+        </form>
+      </article>
+
+      <!-- Card 3: Dados da Empresa -->
+      <article class="card" style="grid-column: 1 / -1;">
+        <h2 class="card-title">Dados da Empresa (usados nos relatórios PDF)</h2>
+        <p class="subtitle" style="margin-bottom: 16px;">
+          Preencha os dados do seu negócio para personalizar o cabeçalho dos PDFs gerados no Balanço.
+        </p>
+
+        <form id="form-dados-empresa" class="form-grid">
+          <div class="form-field">
+            <label>Nome da Empresa / Fantasia</label>
+            <input name="nome" value="${esc(db.empresa?.nome || '')}" placeholder="Ex: Alho Nobre Temperos" />
+          </div>
+          <div class="form-field">
+            <label>CPF ou CNPJ</label>
+            <input name="documento" value="${esc(db.empresa?.documento || '')}" placeholder="00.000.000/0001-00" />
+          </div>
+          <div class="form-field">
+            <label>Inscrição Estadual (IE)</label>
+            <input name="ie" value="${esc(db.empresa?.ie || '')}" placeholder="Opcional" />
+          </div>
+          <div class="form-field">
+            <label>CEP</label>
+            <input name="cep" value="${esc(db.empresa?.cep || '')}" placeholder="00000-000" />
+          </div>
+          <div class="form-field">
+            <label>Endereço / Localização</label>
+            <input name="endereco" value="${esc(db.empresa?.endereco || '')}" placeholder="Rua, número, bairro — Cidade/UF" />
+          </div>
+          <div class="form-field">
+            <label>Telefone / WhatsApp</label>
+            <input name="telefone" value="${esc(db.empresa?.telefone || '')}" placeholder="(11) 99999-9999" />
+          </div>
+          <div class="form-field full">
+            <div class="auth-error" id="msg-empresa"></div>
+            <button type="submit" class="btn-primary" style="width: fit-content;">Salvar dados da empresa</button>
+          </div>
         </form>
       </article>
     </div>
@@ -152,7 +192,6 @@ export function renderConta() {
       await createUserWithEmailAndPassword(secondaryAuth, novoEmail, password);
       await signOut(secondaryAuth);
 
-      // Autoriza automaticamente o novo e-mail no Firestore
       await setDoc(doc(firestore, 'usuarios_autorizados', novoEmail), {
         email: novoEmail,
         criadoPor: auth.currentUser?.email || '',
@@ -175,5 +214,26 @@ export function renderConta() {
       btn.disabled = false;
       btn.textContent = 'Cadastrar usuário';
     }
+  });
+
+  // Salvar dados da empresa
+  container.querySelector('#form-dados-empresa')?.addEventListener('submit', (e) => {
+    e.preventDefault();
+    const raw = Object.fromEntries(new FormData(e.target));
+    db.empresa = {
+      nome: raw.nome.trim(),
+      documento: raw.documento.trim(),
+      ie: raw.ie.trim(),
+      cep: raw.cep.trim(),
+      endereco: raw.endereco.trim(),
+      telefone: raw.telefone.trim(),
+    };
+    saveState();
+
+    const msgEl = container.querySelector('#msg-empresa');
+    msgEl.textContent = 'Dados da empresa salvos com sucesso!';
+    msgEl.style.color = 'var(--positive)';
+    msgEl.style.background = 'var(--positive-bg)';
+    msgEl.classList.add('visible');
   });
 }

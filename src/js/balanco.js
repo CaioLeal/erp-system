@@ -49,6 +49,7 @@ function getFilteredData() {
   const despesas = db.despesas.filter((d) => matchPeriod(d.data));
 
   const totalEntradas = vendas.reduce((acc, v) => acc + (Number(v.liquido) || 0), 0);
+  const totalTaxasCartao = vendas.reduce((acc, v) => acc + (Number(v.taxaCartao) || 0), 0);
   const totalCompras = compras.reduce((acc, c) => acc + (Number(c.total) || 0), 0);
   const totalDespesas = despesas.reduce((acc, d) => acc + (Number(d.valor) || 0), 0);
   const totalSaidas = totalCompras + totalDespesas;
@@ -57,17 +58,20 @@ function getFilteredData() {
 
   const porCategoria = {};
   compras.forEach((c) => {
-    const cat = c.categoria || 'Compras';
+    const cat = c.subcategoria ? `${c.categoria || 'Compras'} › ${c.subcategoria}` : (c.categoria || 'Compras');
     porCategoria[cat] = (porCategoria[cat] || 0) + (Number(c.total) || 0);
   });
   despesas.forEach((d) => {
-    const cat = d.categoria || 'Despesas';
+    const cat = d.subcategoria ? `${d.categoria || 'Despesas'} › ${d.subcategoria}` : (d.categoria || 'Despesas');
     porCategoria[cat] = (porCategoria[cat] || 0) + (Number(d.valor) || 0);
   });
+  if (totalTaxasCartao > 0) {
+    porCategoria['Taxas de Cartão (Vendas)'] = totalTaxasCartao;
+  }
 
   const categoriasOrdenadas = Object.entries(porCategoria).sort((a, b) => b[1] - a[1]);
 
-  return { vendas, compras, despesas, totalEntradas, totalSaidas, saldoFinal, margem, categoriasOrdenadas };
+  return { vendas, compras, despesas, totalEntradas, totalTaxasCartao, totalSaidas, saldoFinal, margem, categoriasOrdenadas };
 }
 
 export function renderBalanco() {
@@ -216,60 +220,111 @@ export function renderBalanco() {
 
 function exportBalancoPDF(data) {
   const doc = new jsPDF();
+  const emp = db.empresa || {};
+  const tituloEmpresa = emp.nome ? `${emp.nome} — Balanço Financeiro` : 'LERP — Balanço Financeiro';
+
   let periodoLabel = 'Todo o período';
   if (startDate && endDate) periodoLabel = `${formatDateBR(startDate)} até ${formatDateBR(endDate)}`;
   else if (startDate) periodoLabel = `A partir de ${formatDateBR(startDate)}`;
   else if (endDate) periodoLabel = `Até ${formatDateBR(endDate)}`;
 
-  doc.setFontSize(18);
-  doc.text('LERP — Balanço Financeiro', 14, 20);
-  doc.setFontSize(10);
-  doc.setTextColor(100);
-  doc.text(`Período: ${periodoLabel}  |  Gerado em: ${new Date().toLocaleDateString('pt-BR')}`, 14, 27);
+  // Faixa superior moderna em Indigo
+  doc.setFillColor(79, 70, 229);
+  doc.rect(0, 0, 210, 10, 'F');
+
+  doc.setFontSize(17);
+  doc.setTextColor(15, 23, 42);
+  doc.text(tituloEmpresa, 14, 22);
+
+  let y = 28;
+  doc.setFontSize(9.5);
+  doc.setTextColor(71, 85, 105);
+
+  const infoFiscal = [
+    emp.documento ? `CPF/CNPJ: ${emp.documento}` : '',
+    emp.ie ? `IE: ${emp.ie}` : '',
+    emp.telefone ? `Tel: ${emp.telefone}` : '',
+  ].filter(Boolean).join('  |  ');
+
+  if (infoFiscal) {
+    doc.text(infoFiscal, 14, y);
+    y += 5;
+  }
+
+  const infoEnd = [emp.endereco, emp.cep ? `CEP: ${emp.cep}` : ''].filter(Boolean).join(' — ');
+  if (infoEnd) {
+    doc.text(infoEnd, 14, y);
+    y += 5;
+  }
+
+  doc.text(`Período: ${periodoLabel}  |  Gerado em: ${new Date().toLocaleDateString('pt-BR')}`, 14, y);
+  y += 6;
+
+  const resumoBody = [
+    ['Entradas (Vendas Líquidas)', formatBRL(data.totalEntradas)],
+    ['Saídas (Compras + Despesas)', formatBRL(data.totalSaidas)],
+    ['Balanço Final', formatBRL(data.saldoFinal)],
+    ['Margem Líquida', `${data.margem}%`],
+  ];
+  if (data.totalTaxasCartao > 0) {
+    resumoBody.splice(1, 0, ['Taxas de Cartão (descontadas nas vendas)', formatBRL(data.totalTaxasCartao)]);
+  }
 
   autoTable(doc, {
-    startY: 34,
-    head: [['Resumo', 'Valor']],
-    body: [
-      ['Entradas (Vendas Líquidas)', formatBRL(data.totalEntradas)],
-      ['Saídas (Compras + Despesas)', formatBRL(data.totalSaidas)],
-      ['Balanço Final', formatBRL(data.saldoFinal)],
-      ['Margem Líquida', `${data.margem}%`],
-    ],
+    startY: y,
+    head: [['Resumo Financeiro', 'Valor']],
+    body: resumoBody,
     theme: 'grid',
-    headStyles: { fillColor: [44, 43, 40] },
+    headStyles: { fillColor: [79, 70, 229] },
   });
 
   if (data.categoriasOrdenadas.length > 0) {
     autoTable(doc, {
       startY: doc.lastAutoTable.finalY + 10,
-      head: [['Categoria de Gasto', 'Valor', '% das Saídas']],
+      head: [['Categoria / Subcategoria', 'Valor', '% das Saídas']],
       body: data.categoriasOrdenadas.map(([cat, val]) => [
         cat,
         formatBRL(val),
         `${data.totalSaidas > 0 ? Math.round((val / data.totalSaidas) * 100) : 0}%`,
       ]),
       theme: 'striped',
-      headStyles: { fillColor: [44, 43, 40] },
+      headStyles: { fillColor: [79, 70, 229] },
     });
   }
 
   if (data.vendas.length > 0) {
     autoTable(doc, {
       startY: doc.lastAutoTable.finalY + 10,
-      head: [['Pedido', 'Data', 'Cliente', 'Canal', 'Líquido']],
+      head: [['Pedido', 'Data', 'Cliente', 'Pgto / Canal', 'Taxa Cartão', 'Líquido']],
       body: data.vendas.map((v) => [
         v.numero,
         formatDateBR(v.data),
         v.clienteNome,
-        v.canal,
+        `${v.pagamento || 'PIX'} (${v.canal})`,
+        v.taxaCartao ? formatBRL(v.taxaCartao) : '—',
         formatBRL(v.liquido),
       ]),
       theme: 'striped',
-      headStyles: { fillColor: [44, 43, 40] },
+      headStyles: { fillColor: [79, 70, 229] },
     });
   }
 
+  // Rodapé em todas as páginas
+  const totalPages = doc.internal.getNumberOfPages();
+  for (let i = 1; i <= totalPages; i++) {
+    doc.setPage(i);
+    doc.setDrawColor(226, 232, 240);
+    doc.line(14, 284, 196, 284);
+    doc.setFontSize(8.5);
+    doc.setTextColor(100, 116, 139);
+    doc.text(
+      'LERP - Gestão Simples e Inteligente - desenvolvido por Caio Leal | Contato: (11) 96637-2547',
+      105,
+      290,
+      { align: 'center' }
+    );
+  }
+
   const fileSuffix = startDate && endDate ? `${startDate}_a_${endDate}` : 'geral';
-  doc.save(`balanco-alho-nobre-${fileSuffix}.pdf`);
+  doc.save(`balanco-lerp-${fileSuffix}.pdf`);
 }

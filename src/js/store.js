@@ -20,6 +20,24 @@ const defaultState = {
   compras: [],
   despesas: [],
   metaMensal: 3000,
+  empresa: {
+    nome: '',
+    documento: '',
+    ie: '',
+    cep: '',
+    endereco: '',
+    telefone: '',
+  },
+  categorias: [
+    { nome: 'Matéria-prima (Alho)', subcategorias: [] },
+    { nome: 'Potes & Embalagens', subcategorias: [] },
+    { nome: 'Rótulos & Adesivos', subcategorias: [] },
+    { nome: 'Óleo / Temperos', subcategorias: [] },
+    { nome: 'Combustível / Entrega', subcategorias: [] },
+    { nome: 'Divulgação / Panfletos', subcategorias: [] },
+    { nome: 'Taxas / Manutenção', subcategorias: [] },
+    { nome: 'Outros', subcategorias: [] },
+  ],
 };
 
 function loadLocal() {
@@ -94,4 +112,28 @@ export function exportBackupJSON() {
   a.download = `backup-alho-nobre-${new Date().toISOString().slice(0, 10)}.json`;
   a.click();
   URL.revokeObjectURL(url);
+}
+
+export function getCategorias() {
+  if (!Array.isArray(db.categorias) || db.categorias.length === 0) {
+    db.categorias = structuredClone(defaultState.categorias);
+  }
+  return db.categorias;
+}
+
+export function addCategoriaOuSub(nomeCat, nomeSub = '') {
+  const cats = getCategorias();
+  const catClean = nomeCat.trim();
+  const subClean = nomeSub.trim();
+  if (!catClean) return;
+
+  let found = cats.find((c) => c.nome.toLowerCase() === catClean.toLowerCase());
+  if (!found) {
+    found = { nome: catClean, subcategorias: [] };
+    cats.push(found);
+  }
+  if (subClean && !found.subcategorias.some((s) => s.toLowerCase() === subClean.toLowerCase())) {
+    found.subcategorias.push(subClean);
+  }
+  saveState();
 }

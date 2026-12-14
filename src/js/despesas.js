@@ -1,22 +1,13 @@
 /* ==========================================================================
-   DESPESAS — CONTROLE DE GASTOS OPERACIONAIS POR CATEGORIA
+   DESPESAS — CATEGORIAS E SUBCATEGORIAS DINÂMICAS
    ========================================================================== */
 
-import { db, saveState, uid, formatBRL } from './store.js';
+import { db, saveState, uid, formatBRL, getCategorias, addCategoriaOuSub } from './store.js';
 import { attachMoneyMask, parseMoney } from './masks.js';
+import { esc } from './security.js';
 
 let searchTerm = '';
 let filterCat = 'todas';
-
-const CATEGORIAS = [
-  'Combustível / Entrega',
-  'Divulgação / Panfletos',
-  'Embalagens & Potes',
-  'Rótulos & Adesivos',
-  'Matéria-prima (Alho)',
-  'Taxas / Manutenção',
-  'Outros',
-];
 
 export function initDespesas() {
   renderDespesas();
@@ -26,9 +17,13 @@ export function renderDespesas() {
   const container = document.getElementById('view-despesas');
   if (!container) return;
 
+  const categorias = getCategorias();
+
   const filtradas = db.despesas.filter((d) => {
     const q = searchTerm.toLowerCase();
-    const matchText = (d.descricao || '').toLowerCase().includes(q);
+    const matchText =
+      (d.descricao || '').toLowerCase().includes(q) ||
+      (d.subcategoria || '').toLowerCase().includes(q);
     const matchCat = filterCat === 'todas' || d.categoria === filterCat;
     return matchText && matchCat;
   });
@@ -45,11 +40,11 @@ export function renderDespesas() {
     <div class="section-toolbar">
       <div class="search-box">
         <span class="material-symbols-rounded">search</span>
-        <input type="text" id="search-despesas" placeholder="Buscar despesa..." value="${searchTerm}" />
+        <input type="text" id="search-despesas" placeholder="Buscar despesa ou subcategoria..." value="${esc(searchTerm)}" />
       </div>
       <select class="filter-select" id="filter-desp-cat">
         <option value="todas">Todas as categorias</option>
-        ${CATEGORIAS.map((c) => `<option value="${c}" ${filterCat === c ? 'selected' : ''}>${c}</option>`).join('')}
+        ${categorias.map((c) => `<option value="${esc(c.nome)}" ${filterCat === c.nome ? 'selected' : ''}>${esc(c.nome)}</option>`).join('')}
       </select>
     </div>
 
@@ -77,16 +72,19 @@ export function renderDespesas() {
                 return `
                   <tr>
                     <td>${dataFmt}</td>
-                    <td><div class="cell-main">${d.descricao}</div></td>
-                    <td><span class="badge">${d.categoria}</span></td>
+                    <td><div class="cell-main">${esc(d.descricao)}</div></td>
+                    <td>
+                      <span class="badge">${esc(d.categoria)}</span>
+                      ${d.subcategoria ? `<div class="cell-sub">${esc(d.subcategoria)}</div>` : ''}
+                    </td>
                     <td><strong class="text-negative">${formatBRL(d.valor)}</strong></td>
                     <td><span class="status-badge ${cls}">${d.status === 'pago' ? 'Pago' : 'Pendente'}</span></td>
                     <td>
                       <div class="row-actions">
-                        <button class="icon-btn" data-edit-desp="${d.id}" title="Editar">
+                        <button class="icon-btn" data-edit-desp="${esc(d.id)}" title="Editar">
                           <span class="material-symbols-rounded">edit</span>
                         </button>
-                        <button class="icon-btn btn-danger-ghost" data-del-desp="${d.id}" title="Excluir">
+                        <button class="icon-btn btn-danger-ghost" data-del-desp="${esc(d.id)}" title="Excluir">
                           <span class="material-symbols-rounded">delete</span>
                         </button>
                       </div>
@@ -149,13 +147,21 @@ function openDespesaModal(desp = null) {
         <div class="form-grid">
           <div class="form-field full">
             <label>Descrição *</label>
-            <input name="descricao" required value="${desp?.descricao || ''}" placeholder="Ex: Gasolina entregas da semana" />
+            <input name="descricao" required value="${esc(desp?.descricao || '')}" placeholder="Ex: Gasolina entregas da semana" />
           </div>
           <div class="form-field">
             <label>Categoria</label>
-            <select name="categoria">
-              ${CATEGORIAS.map((c) => `<option value="${c}" ${desp?.categoria === c ? 'selected' : ''}>${c}</option>`).join('')}
-            </select>
+            <div class="cat-select-row">
+              <select name="categoria" id="desp-cat-select"></select>
+              <button type="button" class="btn-mini-add" id="btn-add-cat" title="Criar categoria">+ Nova</button>
+            </div>
+          </div>
+          <div class="form-field">
+            <label>Subcategoria (opcional)</label>
+            <div class="cat-select-row">
+              <select name="subcategoria" id="desp-sub-select"></select>
+              <button type="button" class="btn-mini-add" id="btn-add-sub" title="Criar subcategoria">+ Nova</button>
+            </div>
           </div>
           <div class="form-field">
             <label>Data</label>
@@ -165,7 +171,7 @@ function openDespesaModal(desp = null) {
             <label>Valor (R$)</label>
             <input name="valor" id="desp-valor" type="text" value="${desp?.valor ?? 0}" required />
           </div>
-          <div class="form-field">
+          <div class="form-field full">
             <label>Status</label>
             <select name="status">
               <option value="pago" ${(desp?.status || 'pago') === 'pago' ? 'selected' : ''}>Pago</option>
@@ -184,6 +190,45 @@ function openDespesaModal(desp = null) {
   document.body.appendChild(backdrop);
   attachMoneyMask(backdrop.querySelector('#desp-valor'));
 
+  const catSelect = backdrop.querySelector('#desp-cat-select');
+  const subSelect = backdrop.querySelector('#desp-sub-select');
+
+  function populateCats(selectedCat = '', selectedSub = '') {
+    const cats = getCategorias();
+    catSelect.innerHTML = cats
+      .map((c) => `<option value="${esc(c.nome)}" ${c.nome === selectedCat ? 'selected' : ''}>${esc(c.nome)}</option>`)
+      .join('');
+    if (selectedCat && !cats.some((c) => c.nome === selectedCat)) {
+      catSelect.innerHTML += `<option value="${esc(selectedCat)}" selected>${esc(selectedCat)}</option>`;
+    }
+    populateSubs(selectedSub);
+  }
+
+  function populateSubs(selectedSub = '') {
+    const catObj = getCategorias().find((c) => c.nome === catSelect.value);
+    const subs = catObj?.subcategorias || [];
+    subSelect.innerHTML =
+      `<option value="">Sem subcategoria</option>` +
+      subs.map((s) => `<option value="${esc(s)}" ${s === selectedSub ? 'selected' : ''}>${esc(s)}</option>`).join('');
+  }
+
+  populateCats(desp?.categoria || getCategorias()[0]?.nome || '', desp?.subcategoria || '');
+  catSelect.addEventListener('change', () => populateSubs(''));
+
+  backdrop.querySelector('#btn-add-cat').addEventListener('click', () => {
+    const nova = prompt('Nome da nova categoria:');
+    if (!nova || !nova.trim()) return;
+    addCategoriaOuSub(nova);
+    populateCats(nova.trim(), '');
+  });
+
+  backdrop.querySelector('#btn-add-sub').addEventListener('click', () => {
+    const novaSub = prompt(`Nova subcategoria para "${catSelect.value}":`);
+    if (!novaSub || !novaSub.trim()) return;
+    addCategoriaOuSub(catSelect.value, novaSub);
+    populateSubs(novaSub.trim());
+  });
+
   const close = () => backdrop.remove();
   backdrop.querySelector('#close-modal').addEventListener('click', close);
   backdrop.querySelector('#cancel-modal').addEventListener('click', close);
@@ -195,6 +240,7 @@ function openDespesaModal(desp = null) {
     const payload = {
       descricao: raw.descricao.trim(),
       categoria: raw.categoria,
+      subcategoria: raw.subcategoria || '',
       data: raw.data,
       valor: parseMoney(raw.valor),
       status: raw.status,

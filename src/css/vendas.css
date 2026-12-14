@@ -121,7 +121,7 @@
 }
 
 .order-summary span {
-  font-size: 1.5px;
+  font-size: 11px;
   color: var(--text-secondary);
   text-transform: uppercase;
   font-weight: 700;
