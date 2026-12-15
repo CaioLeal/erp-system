@@ -1,5 +1,5 @@
 /* ==========================================================================
-   AUTH — LOGIN, LOGOUT, ANTI-FORÇA BRUTA E EXPIRAÇÃO AUTOMÁTICA DE 2 HORAS
+   AUTH — LOGIN SPLIT-SCREEN, ANTI-FLASH, ANTI-FORÇA BRUTA E SESSÃO 2H
    ========================================================================== */
 
 import { onAuthStateChanged, signInWithEmailAndPassword, signOut } from 'firebase/auth';
@@ -20,6 +20,7 @@ export async function doLogout(expired = false) {
     sessionTimer = null;
   }
   clearSession();
+  document.body.classList.add('auth-locked');
   await signOut(auth);
   if (expired) {
     alert('Sua sessão expirou após 2 horas. Faça login novamente.');
@@ -40,7 +41,7 @@ function startSessionWatcher() {
 
   checkExpired();
   if (sessionTimer) clearInterval(sessionTimer);
-  sessionTimer = setInterval(checkExpired, 60 * 1000); // checa a cada 1 min
+  sessionTimer = setInterval(checkExpired, 60 * 1000);
 }
 
 export function initAuth(onReady) {
@@ -62,32 +63,103 @@ export function initAuth(onReady) {
 
   function showLogin() {
     if (overlay) return;
+    const hoje = new Date().getDate();
+    const dias = Array.from({ length: 7 }, (_, i) => {
+      const d = new Date();
+      d.setDate(hoje - 3 + i);
+      return d.getDate();
+    });
+
     overlay = document.createElement('div');
     overlay.className = 'auth-overlay';
     overlay.innerHTML = `
-      <div class="auth-card">
-        <div class="auth-brand">
-          <div class="brand-mark">L</div>
-          <h1>LERP</h1>
-          <p>Entre com seu e-mail e senha para acessar.</p>
+      <div class="auth-shell">
+        <!-- Lado Esquerdo: Formulário -->
+        <div class="auth-left">
+          <div class="auth-pill-brand">
+            <span class="auth-pill-dot">L</span>
+            <span>LERP</span>
+          </div>
+
+          <div class="auth-form-wrap">
+            <div class="auth-heading">
+              <h1>Acesse sua conta</h1>
+              <p>Gestão simples, rápida e inteligente do seu negócio.</p>
+            </div>
+
+            <form class="auth-form" id="form-login">
+              <div class="form-field">
+                <label>E-mail</label>
+                <input name="email" type="email" required autocomplete="email" placeholder="seu@email.com" />
+              </div>
+
+              <div class="form-field">
+                <label>Senha</label>
+                <div class="password-wrap">
+                  <input name="password" id="login-password" type="password" required autocomplete="current-password" placeholder="••••••••••••" />
+                  <button type="button" class="btn-toggle-pass" id="btn-toggle-pass" aria-label="Mostrar senha">
+                    <span class="material-symbols-rounded">visibility_off</span>
+                  </button>
+                </div>
+              </div>
+
+              <div class="auth-error" id="auth-error"></div>
+              <button type="submit" class="btn-primary full-width auth-submit-btn" id="btn-login-submit">Entrar</button>
+            </form>
+          </div>
+
+          <div class="auth-footer-note">
+            <span>Leal ERP • Acesso seguro</span>
+            <span>Sessão protegida (2h)</span>
+          </div>
         </div>
-        <form class="auth-form" id="form-login">
-          <div class="form-field">
-            <label>E-mail</label>
-            <input name="email" type="email" required placeholder="seu@email.com" />
+
+        <!-- Lado Direito: Painel Visual -->
+        <div class="auth-right" aria-hidden="true">
+          <div class="auth-visual-top">
+            <div class="auth-float-pill">
+              <strong>Controle em tempo real</strong>
+              <span>Vendas, compras e estoque sincronizados</span>
+            </div>
+            <div class="auth-float-pill dark">
+              <strong>Balanço & Relatórios PDF</strong>
+              <span>Prontos em 1 clique</span>
+            </div>
           </div>
-          <div class="form-field">
-            <label>Senha</label>
-            <input name="password" type="password" required placeholder="••••••••" />
+
+          <div class="auth-glass-calendar">
+            <div class="auth-cal-days">
+              <span>SEG</span><span>TER</span><span>QUA</span><span>QUI</span><span>SEX</span><span>SÁB</span><span>DOM</span>
+              ${dias.map((d) => `<strong class="${d === hoje ? 'active-day' : ''}">${d}</strong>`).join('')}
+            </div>
           </div>
-          <div class="auth-error" id="auth-error"></div>
-          <button type="submit" class="btn-primary full-width" id="btn-login-submit">Entrar</button>
-        </form>
+
+          <div class="auth-visual-bottom">
+            <div class="auth-float-card">
+              <div>
+                <small>Operação protegida</small>
+                <strong>Nuvem sincronizada</strong>
+              </div>
+              <span class="auth-status-dot"></span>
+            </div>
+            <p class="auth-tagline">Organize pedidos, clientes e fluxo de caixa em um só lugar.</p>
+          </div>
+        </div>
       </div>
     `;
 
     document.body.appendChild(overlay);
 
+    // Mostrar / ocultar senha
+    const passInput = overlay.querySelector('#login-password');
+    const toggleBtn = overlay.querySelector('#btn-toggle-pass');
+    toggleBtn?.addEventListener('click', () => {
+      const showing = passInput.type === 'text';
+      passInput.type = showing ? 'password' : 'text';
+      toggleBtn.querySelector('.material-symbols-rounded').textContent = showing ? 'visibility_off' : 'visibility';
+    });
+
+    // Submit de login
     overlay.querySelector('#form-login').addEventListener('submit', async (e) => {
       e.preventDefault();
       const errEl = overlay.querySelector('#auth-error');
@@ -113,7 +185,7 @@ export function initAuth(onReady) {
       } catch {
         failedAttempts++;
         if (failedAttempts >= 5) {
-          lockUntil = Date.now() + 30_000; // trava 30 segundos
+          lockUntil = Date.now() + 30_000;
           failedAttempts = 0;
           errEl.textContent = 'Muitas tentativas incorretas. Aguarde 30s.';
         } else {
@@ -127,7 +199,10 @@ export function initAuth(onReady) {
   }
 
   onAuthStateChanged(auth, async (user) => {
+    document.body.classList.remove('auth-pending');
+
     if (!user) {
+      document.body.classList.add('auth-locked');
       clearSession();
       showLogin();
       return;
@@ -141,6 +216,7 @@ export function initAuth(onReady) {
     }
 
     startSessionWatcher();
+    document.body.classList.remove('auth-locked');
 
     if (overlay) {
       overlay.remove();

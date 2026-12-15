@@ -146,3 +146,51 @@ initAuth(() => {
 document.querySelector('[data-jump="vendas"]')?.addEventListener('click', () => {
   switchSection('vendas');
 });
+
+// ==========================================================================
+// RECOLHER / ABRIR ABAS LATERAIS NO DESKTOP COM ANIMAÇÃO BOLHA
+// ==========================================================================
+const appShell = document.getElementById('app-shell');
+const btnCollapseLeft = document.getElementById('btn-collapse-left');
+const btnCollapseRight = document.getElementById('btn-collapse-right');
+const btnReopenLeft = document.getElementById('btn-reopen-left');
+const btnReopenRight = document.getElementById('btn-reopen-right');
+
+function collapseSide(side) {
+  const btn = side === 'left' ? btnCollapseLeft : btnCollapseRight;
+  const nudgeCls = side === 'left' ? 'nudge-left' : 'nudge-right';
+  const cls = side === 'left' ? 'left-collapsed' : 'right-collapsed';
+  const reopenBtn = side === 'left' ? btnReopenLeft : btnReopenRight;
+
+  btn?.classList.add(nudgeCls);
+  setTimeout(() => {
+    appShell.classList.add(cls);
+    reopenBtn?.classList.add('visible');
+    localStorage.setItem(`lerp_${cls}`, '1');
+    setTimeout(() => btn?.classList.remove(nudgeCls), 200);
+  }, 130);
+}
+
+function reopenSide(side) {
+  const cls = side === 'left' ? 'left-collapsed' : 'right-collapsed';
+  const reopenBtn = side === 'left' ? btnReopenLeft : btnReopenRight;
+
+  appShell.classList.remove(cls);
+  reopenBtn?.classList.remove('visible');
+  localStorage.removeItem(`lerp_${cls}`);
+}
+
+btnCollapseLeft?.addEventListener('click', () => collapseSide('left'));
+btnCollapseRight?.addEventListener('click', () => collapseSide('right'));
+btnReopenLeft?.addEventListener('click', () => reopenSide('left'));
+btnReopenRight?.addEventListener('click', () => reopenSide('right'));
+
+// Restaura preferência do usuário ao recarregar
+if (window.innerWidth > 780 && localStorage.getItem('lerp_left-collapsed')) {
+  appShell?.classList.add('left-collapsed');
+  btnReopenLeft?.classList.add('visible');
+}
+if (window.innerWidth > 1120 && localStorage.getItem('lerp_right-collapsed')) {
+  appShell?.classList.add('right-collapsed');
+  btnReopenRight?.classList.add('visible');
+}

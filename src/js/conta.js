@@ -98,7 +98,7 @@ export function renderConta() {
           </div>
           <div class="form-field">
             <label>CPF ou CNPJ</label>
-            <input name="documento" value="${esc(db.empresa?.documento || '')}" placeholder="00.000.000/0001-00" />
+            <input name="documento" value="${esc(db.empresa?.documento || '')}" placeholder="0.00.000/0001-00" />
           </div>
           <div class="form-field">
             <label>Inscrição Estadual (IE)</label>

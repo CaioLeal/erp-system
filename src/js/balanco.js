@@ -1,11 +1,12 @@
 /* ==========================================================================
-   BALANÇO & PDF — FILTRO POR INTERVALO DE DATAS, GRÁFICO DE PIZZA E PDF
+   BALANÇO & PDF — VISÃO GERENCIAL COMPACTA, TOP COMPRADORES E MÉDIA SEMANAL
    ========================================================================== */
 
 import Chart from 'chart.js/auto';
 import { jsPDF } from 'jspdf';
 import autoTable from 'jspdf-autotable';
 import { db, subscribe, formatBRL } from './store.js';
+import { esc } from './security.js';
 
 function getCurrentMonthRange() {
   const now = new Date();
@@ -20,7 +21,6 @@ let startDate = initialRange.start;
 let endDate = initialRange.end;
 let pieChartInstance = null;
 
-// Paleta neutra + terrosa suave para o gráfico de pizza
 const PIE_COLORS = ['#4f46e5', '#6366f1', '#0ea5e9', '#10b981', '#f59e0b', '#ec4899', '#8b5cf6'];
 
 export function initBalanco() {
@@ -34,6 +34,23 @@ export function initBalanco() {
 function formatDateBR(iso) {
   if (!iso) return '—';
   return iso.split('-').reverse().join('/');
+}
+
+function calcWeeksInPeriod(vendas) {
+  let d1 = startDate ? new Date(`${startDate}T00:00:00`) : null;
+  let d2 = endDate ? new Date(`${endDate}T00:00:00`) : null;
+
+  if (!d1 || !d2) {
+    const dates = vendas.map((v) => v.data).filter(Boolean).sort();
+    if (dates.length >= 2) {
+      d1 = d1 || new Date(`${dates[0]}T00:00:00`);
+      d2 = d2 || new Date(`${dates[dates.length - 1]}T00:00:00`);
+    } else {
+      return 1;
+    }
+  }
+  const diffDays = Math.max(1, Math.round((d2 - d1) / (1000 * 60 * 60 * 24)) + 1);
+  return Math.max(1, diffDays / 7);
 }
 
 function getFilteredData() {
@@ -56,6 +73,41 @@ function getFilteredData() {
   const saldoFinal = totalEntradas - totalSaidas;
   const margem = totalEntradas > 0 ? Math.round((saldoFinal / totalEntradas) * 100) : 0;
 
+  // Médias semanais e Ticket Médio
+  const semanas = calcWeeksInPeriod(vendas);
+  const mediaSemanalValor = totalEntradas / semanas;
+  const mediaSemanalQtd = vendas.length / semanas;
+  const ticketMedio = vendas.length > 0 ? totalEntradas / vendas.length : 0;
+
+  // Top Compradores (valor e nº de pedidos)
+  const clientesMap = {};
+  vendas.forEach((v) => {
+    const nome = (v.clienteNome || 'Cliente avulso').trim();
+    if (!clientesMap[nome]) clientesMap[nome] = { nome, valor: 0, pedidos: 0 };
+    clientesMap[nome].valor += Number(v.liquido) || 0;
+    clientesMap[nome].pedidos += 1;
+  });
+  const topCompradores = Object.values(clientesMap)
+    .sort((a, b) => b.valor - a.valor)
+    .slice(0, 6);
+
+  // Top Produtos Vendidos
+  const prodMap = {};
+  vendas.forEach((v) => {
+    (v.itens || []).forEach((it) => {
+      const prodObj = db.produtos.find((p) => p.id === it.produtoId);
+      const nome = prodObj?.nome || 'Produto';
+      if (!prodMap[nome]) prodMap[nome] = { nome, qtd: 0, total: 0 };
+      const q = Number(it.qtd) || 0;
+      prodMap[nome].qtd += q;
+      prodMap[nome].total += q * (Number(it.precoUnit) || 0);
+    });
+  });
+  const topProdutos = Object.values(prodMap)
+    .sort((a, b) => b.qtd - a.qtd)
+    .slice(0, 6);
+
+  // Gastos por Categoria
   const porCategoria = {};
   compras.forEach((c) => {
     const cat = c.subcategoria ? `${c.categoria || 'Compras'} › ${c.subcategoria}` : (c.categoria || 'Compras');
@@ -66,12 +118,26 @@ function getFilteredData() {
     porCategoria[cat] = (porCategoria[cat] || 0) + (Number(d.valor) || 0);
   });
   if (totalTaxasCartao > 0) {
-    porCategoria['Taxas de Cartão (Vendas)'] = totalTaxasCartao;
+    porCategoria['Taxas de Cartão'] = totalTaxasCartao;
   }
-
   const categoriasOrdenadas = Object.entries(porCategoria).sort((a, b) => b[1] - a[1]);
 
-  return { vendas, compras, despesas, totalEntradas, totalTaxasCartao, totalSaidas, saldoFinal, margem, categoriasOrdenadas };
+  return {
+    vendas,
+    compras,
+    despesas,
+    totalEntradas,
+    totalTaxasCartao,
+    totalSaidas,
+    saldoFinal,
+    margem,
+    mediaSemanalValor,
+    mediaSemanalQtd,
+    ticketMedio,
+    topCompradores,
+    topProdutos,
+    categoriasOrdenadas,
+  };
 }
 
 export function renderBalanco() {
@@ -82,10 +148,10 @@ export function renderBalanco() {
   const isAllPeriod = !startDate && !endDate;
 
   container.innerHTML = `
-    <header class="page-header">
+    <header class="page-header balanco-header-compact">
       <div>
         <h1>Balanço & PDF</h1>
-        <p class="subtitle">Visão geral de entradas, gastos por categoria e resultado final.</p>
+        <p class="subtitle">Visão geral financeira, médias semanais e rankings do período.</p>
       </div>
       <button class="btn-primary" id="btn-export-pdf">
         <span class="material-symbols-rounded">picture_as_pdf</span>
@@ -93,7 +159,7 @@ export function renderBalanco() {
       </button>
     </header>
 
-    <div class="section-toolbar">
+    <div class="section-toolbar balanco-toolbar-compact">
       <div class="toolbar-filters" style="align-items: center;">
         <label style="font-size: 12px; font-weight: 600; color: var(--text-secondary);">De:</label>
         <input type="date" class="filter-select" id="balanco-start" value="${startDate}" />
@@ -104,59 +170,101 @@ export function renderBalanco() {
       </div>
     </div>
 
-    <div class="balanco-kpis">
+    <!-- Linha de 6 KPIs compactos -->
+    <div class="balanco-kpis balanco-kpis-6">
       <div class="balanco-kpi-card">
         <span>Entradas (Líquido)</span>
         <strong class="text-positive">${formatBRL(data.totalEntradas)}</strong>
+        <small>${data.vendas.length} pedido(s)</small>
       </div>
       <div class="balanco-kpi-card">
-        <span>Saídas (Compras + Despesas)</span>
+        <span>Saídas Totais</span>
         <strong class="text-negative">${formatBRL(data.totalSaidas)}</strong>
+        <small>Compras + Despesas</small>
       </div>
       <div class="balanco-kpi-card">
         <span>Balanço Final</span>
         <strong class="${data.saldoFinal >= 0 ? 'text-positive' : 'text-negative'}">${formatBRL(data.saldoFinal)}</strong>
+        <small>Margem: ${data.margem}%</small>
       </div>
       <div class="balanco-kpi-card">
-        <span>Margem Líquida</span>
-        <strong>${data.margem}%</strong>
+        <span>Média Semanal (R$)</span>
+        <strong>${formatBRL(data.mediaSemanalValor)}</strong>
+        <small>por semana no período</small>
+      </div>
+      <div class="balanco-kpi-card">
+        <span>Média Semanal (Qtd)</span>
+        <strong>${data.mediaSemanalQtd.toFixed(1).replace('.', ',')}</strong>
+        <small>pedidos / semana</small>
+      </div>
+      <div class="balanco-kpi-card">
+        <span>Ticket Médio</span>
+        <strong>${formatBRL(data.ticketMedio)}</strong>
+        <small>por pedido vendido</small>
       </div>
     </div>
 
-    <div class="balanco-grid">
-      <article class="card">
+    <!-- Bento Grid 3 colunas no desktop (cabe na tela sem rolar) -->
+    <div class="balanco-bento">
+      <article class="card balanco-card-compact">
         <h2 class="card-title">Onde o dinheiro foi gasto</h2>
         ${
           data.categoriasOrdenadas.length === 0
-            ? `<div class="empty-state">Sem gastos registrados neste período.</div>`
-            : `<div class="pie-canvas-wrap"><canvas id="balanco-pie-chart"></canvas></div>`
+            ? `<div class="empty-state compact">Sem gastos neste período.</div>`
+            : `<div class="pie-canvas-wrap compact"><canvas id="balanco-pie-chart"></canvas></div>`
         }
       </article>
 
-      <article class="card">
-        <h2 class="card-title">Detalhamento por categoria</h2>
+      <article class="card balanco-card-compact">
+        <h2 class="card-title">Top Compradores</h2>
         ${
-          data.categoriasOrdenadas.length === 0
-            ? `<div class="empty-state">Lance compras ou despesas para ver o detalhamento.</div>`
+          data.topCompradores.length === 0
+            ? `<div class="empty-state compact">Sem vendas neste período.</div>`
             : `
-          <div class="cat-breakdown-list">
-            ${data.categoriasOrdenadas
-              .map(([cat, val], idx) => {
-                const pct = data.totalSaidas > 0 ? Math.round((val / data.totalSaidas) * 100) : 0;
-                const color = PIE_COLORS[idx % PIE_COLORS.length];
-                return `
-                  <div class="cat-breakdown-item">
-                    <div class="cat-breakdown-left">
-                      <span class="cat-dot" style="background:${color}"></span>
-                      <span>${cat}</span>
-                    </div>
-                    <div class="cat-breakdown-right">
-                      <strong>${formatBRL(val)}</strong>
-                      <span>${pct}% das saídas</span>
-                    </div>
+          <div class="rank-list">
+            ${data.topCompradores
+              .map(
+                (c, i) => `
+              <div class="rank-item">
+                <div class="rank-left">
+                  <span class="rank-pos">${i + 1}º</span>
+                  <div>
+                    <strong>${esc(c.nome)}</strong>
+                    <small>${c.pedidos} pedido(s)</small>
                   </div>
-                `;
-              })
+                </div>
+                <strong class="text-positive">${formatBRL(c.valor)}</strong>
+              </div>
+            `
+              )
+              .join('')}
+          </div>
+        `
+        }
+      </article>
+
+      <article class="card balanco-card-compact">
+        <h2 class="card-title">Produtos Mais Vendidos</h2>
+        ${
+          data.topProdutos.length === 0
+            ? `<div class="empty-state compact">Sem produtos vendidos no período.</div>`
+            : `
+          <div class="rank-list">
+            ${data.topProdutos
+              .map(
+                (p, i) => `
+              <div class="rank-item">
+                <div class="rank-left">
+                  <span class="rank-pos">${i + 1}º</span>
+                  <div>
+                    <strong>${esc(p.nome)}</strong>
+                    <small>${p.qtd} un. vendida(s)</small>
+                  </div>
+                </div>
+                <strong>${formatBRL(p.total)}</strong>
+              </div>
+            `
+              )
               .join('')}
           </div>
         `
@@ -211,7 +319,7 @@ export function renderBalanco() {
         maintainAspectRatio: false,
         cutout: '58%',
         plugins: {
-          legend: { position: 'bottom', labels: { boxWidth: 10, font: { size: 11 } } },
+          legend: { position: 'bottom', labels: { boxWidth: 9, font: { size: 10.5 } } },
         },
       },
     });
@@ -228,7 +336,6 @@ function exportBalancoPDF(data) {
   else if (startDate) periodoLabel = `A partir de ${formatDateBR(startDate)}`;
   else if (endDate) periodoLabel = `Até ${formatDateBR(endDate)}`;
 
-  // Faixa superior moderna em Indigo
   doc.setFillColor(79, 70, 229);
   doc.rect(0, 0, 210, 10, 'F');
 
@@ -261,26 +368,37 @@ function exportBalancoPDF(data) {
   y += 6;
 
   const resumoBody = [
-    ['Entradas (Vendas Líquidas)', formatBRL(data.totalEntradas)],
+    ['Entradas (Vendas Líquidas)', `${formatBRL(data.totalEntradas)} (${data.vendas.length} pedidos)`],
     ['Saídas (Compras + Despesas)', formatBRL(data.totalSaidas)],
-    ['Balanço Final', formatBRL(data.saldoFinal)],
-    ['Margem Líquida', `${data.margem}%`],
+    ['Balanço Final / Margem', `${formatBRL(data.saldoFinal)} (${data.margem}%)`],
+    ['Média Semanal', `${formatBRL(data.mediaSemanalValor)} • ${data.mediaSemanalQtd.toFixed(1).replace('.', ',')} pedidos/sem`],
+    ['Ticket Médio', formatBRL(data.ticketMedio)],
   ];
   if (data.totalTaxasCartao > 0) {
-    resumoBody.splice(1, 0, ['Taxas de Cartão (descontadas nas vendas)', formatBRL(data.totalTaxasCartao)]);
+    resumoBody.splice(1, 0, ['Taxas de Cartão (Vendas)', formatBRL(data.totalTaxasCartao)]);
   }
 
   autoTable(doc, {
     startY: y,
-    head: [['Resumo Financeiro', 'Valor']],
+    head: [['Resumo Financeiro', 'Resultado']],
     body: resumoBody,
     theme: 'grid',
     headStyles: { fillColor: [79, 70, 229] },
   });
 
+  if (data.topCompradores.length > 0) {
+    autoTable(doc, {
+      startY: doc.lastAutoTable.finalY + 8,
+      head: [['Top Compradores', 'Pedidos', 'Total Comprado']],
+      body: data.topCompradores.map((c) => [c.nome, String(c.pedidos), formatBRL(c.valor)]),
+      theme: 'striped',
+      headStyles: { fillColor: [79, 70, 229] },
+    });
+  }
+
   if (data.categoriasOrdenadas.length > 0) {
     autoTable(doc, {
-      startY: doc.lastAutoTable.finalY + 10,
+      startY: doc.lastAutoTable.finalY + 8,
       head: [['Categoria / Subcategoria', 'Valor', '% das Saídas']],
       body: data.categoriasOrdenadas.map(([cat, val]) => [
         cat,
@@ -292,24 +410,6 @@ function exportBalancoPDF(data) {
     });
   }
 
-  if (data.vendas.length > 0) {
-    autoTable(doc, {
-      startY: doc.lastAutoTable.finalY + 10,
-      head: [['Pedido', 'Data', 'Cliente', 'Pgto / Canal', 'Taxa Cartão', 'Líquido']],
-      body: data.vendas.map((v) => [
-        v.numero,
-        formatDateBR(v.data),
-        v.clienteNome,
-        `${v.pagamento || 'PIX'} (${v.canal})`,
-        v.taxaCartao ? formatBRL(v.taxaCartao) : '—',
-        formatBRL(v.liquido),
-      ]),
-      theme: 'striped',
-      headStyles: { fillColor: [79, 70, 229] },
-    });
-  }
-
-  // Rodapé em todas as páginas
   const totalPages = doc.internal.getNumberOfPages();
   for (let i = 1; i <= totalPages; i++) {
     doc.setPage(i);

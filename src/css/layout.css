@@ -697,3 +697,298 @@ button, input, select, textarea {
   z-index: 30;
   animation: fadeIn .2s ease;
 }
+
+/* ==========================================================================
+   BOTÕES BOLHA COM RECORTE REAL TRANSPARENTE (DESKTOP) + ANIMAÇÃO 60FPS
+   ========================================================================== */
+
+.app-shell {
+  transition: grid-template-columns 0.36s cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+/* Wrappers das abas laterais no Desktop */
+.panel-wrap {
+  position: sticky;
+  top: var(--shell-gap);
+  height: calc(100vh - (var(--shell-gap) * 2));
+  filter: drop-shadow(0 8px 20px rgba(15, 23, 42, 0.06));
+  transition:
+    transform 0.36s cubic-bezier(0.22, 1, 0.36, 1),
+    opacity 0.26s cubic-bezier(0.22, 1, 0.36, 1);
+  will-change: transform, opacity;
+}
+
+.panel-wrap .sidebar,
+.panel-wrap .right-panel {
+  position: relative;
+  top: auto;
+  height: 100%;
+  width: 100%;
+  box-shadow: none;
+}
+
+.right-panel-wrap .right-panel {
+  padding-top: 46px;
+}
+
+/* Recorte côncavo 100% transparente no canto superior direito da Sidebar */
+.sidebar-wrap .sidebar {
+  -webkit-mask-image:
+    linear-gradient(#000, #000),
+    linear-gradient(#000, #000),
+    radial-gradient(circle 16px at center, #000 15.6px, transparent 16.3px),
+    radial-gradient(circle 16px at center, #000 15.6px, transparent 16.3px),
+    radial-gradient(circle at 100% 0, transparent 22.5px, #000 23.2px);
+  -webkit-mask-position:
+    left top,
+    left bottom,
+    right 39px top 0,
+    right 0 top 39px,
+    right 16px top 16px;
+  -webkit-mask-size:
+    calc(100% - 54px) 100%,
+    100% calc(100% - 54px),
+    32px 32px,
+    32px 32px,
+    39px 39px;
+  -webkit-mask-repeat: no-repeat;
+
+  mask-image:
+    linear-gradient(#000, #000),
+    linear-gradient(#000, #000),
+    radial-gradient(circle 16px at center, #000 15.6px, transparent 16.3px),
+    radial-gradient(circle 16px at center, #000 15.6px, transparent 16.3px),
+    radial-gradient(circle at 100% 0, transparent 22.5px, #000 23.2px);
+  mask-position:
+    left top,
+    left bottom,
+    right 39px top 0,
+    right 0 top 39px,
+    right 16px top 16px;
+  mask-size:
+    calc(100% - 54px) 100%,
+    100% calc(100% - 54px),
+    32px 32px,
+    32px 32px,
+    39px 39px;
+  mask-repeat: no-repeat;
+}
+
+/* Recorte côncavo 100% transparente no canto superior esquerdo da Agenda */
+.right-panel-wrap .right-panel {
+  -webkit-mask-image:
+    linear-gradient(#000, #000),
+    linear-gradient(#000, #000),
+    radial-gradient(circle 16px at center, #000 15.6px, transparent 16.3px),
+    radial-gradient(circle 16px at center, #000 15.6px, transparent 16.3px),
+    radial-gradient(circle at 0 0, transparent 22.5px, #000 23.2px);
+  -webkit-mask-position:
+    right top,
+    left bottom,
+    left 39px top 0,
+    left 0 top 39px,
+    left 16px top 16px;
+  -webkit-mask-size:
+    calc(100% - 54px) 100%,
+    100% calc(100% - 54px),
+    32px 32px,
+    32px 32px,
+    39px 39px;
+  -webkit-mask-repeat: no-repeat;
+
+  mask-image:
+    linear-gradient(#000, #000),
+    linear-gradient(#000, #000),
+    radial-gradient(circle 16px at center, #000 15.6px, transparent 16.3px),
+    radial-gradient(circle 16px at center, #000 15.6px, transparent 16.3px),
+    radial-gradient(circle at 0 0, transparent 22.5px, #000 23.2px);
+  mask-position:
+    right top,
+    left bottom,
+    left 39px top 0,
+    left 0 top 39px,
+    left 16px top 16px;
+  mask-size:
+    calc(100% - 54px) 100%,
+    100% calc(100% - 54px),
+    32px 32px,
+    32px 32px,
+    39px 39px;
+  mask-repeat: no-repeat;
+}
+
+/* Botão circular descolado exatamente no centro do recorte */
+.bubble-toggle-btn {
+  position: absolute;
+  top: 0;
+  z-index: 10;
+  width: 32px;
+  height: 32px;
+  border-radius: 50%;
+  border: 1px solid rgba(255, 255, 255, 0.95);
+  background: rgba(255, 255, 255, 0.96);
+  color: var(--text-primary);
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  cursor: pointer;
+  box-shadow: 0 4px 12px rgba(15, 23, 42, 0.08);
+  will-change: transform, opacity;
+  transition:
+    transform 0.26s cubic-bezier(0.34, 1.56, 0.64, 1),
+    background 0.2s ease,
+    color 0.2s ease,
+    box-shadow 0.2s ease;
+}
+
+.bubble-btn-left { right: 0; }
+.bubble-btn-right { left: 0; }
+
+.bubble-toggle-btn .material-symbols-rounded {
+  font-size: 16px;
+}
+
+.bubble-toggle-btn:hover {
+  background: var(--accent);
+  color: #ffffff;
+  border-color: var(--accent);
+  box-shadow: 0 6px 16px rgba(79, 70, 229, 0.28);
+  transform: scale(1.1);
+}
+
+.bubble-toggle-btn:active {
+  transform: scale(0.92);
+}
+
+/* Animação elástica SÓ NA BOLHA (60fps GPU) */
+@keyframes bubbleNudgeLeft {
+  0%   { transform: translate3d(0, 0, 0) scale(1); opacity: 1; }
+  35%  { transform: translate3d(5px, 0, 0) scale(1.08); opacity: 1; }
+  100% { transform: translate3d(-12px, 0, 0) scale(0.84); opacity: 0; }
+}
+
+@keyframes bubbleNudgeRight {
+  0%   { transform: translate3d(0, 0, 0) scale(1); opacity: 1; }
+  35%  { transform: translate3d(-5px, 0, 0) scale(1.08); opacity: 1; }
+  100% { transform: translate3d(12px, 0, 0) scale(0.84); opacity: 0; }
+}
+
+.bubble-toggle-btn.nudge-left {
+  animation: bubbleNudgeLeft 0.24s cubic-bezier(0.22, 1, 0.36, 1) forwards;
+}
+
+.bubble-toggle-btn.nudge-right {
+  animation: bubbleNudgeRight 0.24s cubic-bezier(0.22, 1, 0.36, 1) forwards;
+}
+
+/* Estado recolhido no desktop (deslize suave da lateral) */
+.app-shell.left-collapsed {
+  grid-template-columns: 0px minmax(0, 1fr) var(--right-panel-w);
+}
+.app-shell.right-collapsed {
+  grid-template-columns: var(--sidebar-w) minmax(0, 1fr) 0px;
+}
+.app-shell.left-collapsed.right-collapsed {
+  grid-template-columns: 0px minmax(0, 1fr) 0px;
+}
+
+.app-shell.left-collapsed .sidebar-wrap {
+  transform: translate3d(-24px, 0, 0);
+  opacity: 0;
+  pointer-events: none;
+  overflow: hidden;
+}
+
+.app-shell.right-collapsed .right-panel-wrap {
+  transform: translate3d(24px, 0, 0);
+  opacity: 0;
+  pointer-events: none;
+  overflow: hidden;
+}
+
+/* Bolhas flutuantes na borda para reabrir */
+.bubble-reopen {
+  position: fixed;
+  top: 22px;
+  z-index: 35;
+  width: 36px;
+  height: 36px;
+  border-radius: 50%;
+  border: 1px solid rgba(255, 255, 255, 0.95);
+  background: rgba(255, 255, 255, 0.95);
+  backdrop-filter: blur(10px);
+  color: var(--accent);
+  box-shadow: 0 8px 22px rgba(79, 70, 229, 0.16);
+  display: none;
+  align-items: center;
+  justify-content: center;
+  cursor: pointer;
+  will-change: transform, opacity;
+  transition:
+    transform 0.28s cubic-bezier(0.34, 1.56, 0.64, 1),
+    background 0.2s ease,
+    color 0.2s ease;
+}
+
+.bubble-reopen-left { left: 16px; }
+.bubble-reopen-right { right: 16px; }
+
+.bubble-reopen.visible {
+  display: inline-flex;
+  animation: modalPop 0.3s cubic-bezier(0.34, 1.56, 0.64, 1) both;
+}
+
+.bubble-reopen:hover {
+  background: var(--accent-gradient);
+  color: #ffffff;
+  border-color: transparent;
+  transform: scale(1.12);
+}
+
+.bubble-reopen:active {
+  transform: scale(0.92);
+}
+
+/* Tablet/Mobile: desliga a máscara e volta pros drawers normais */
+@media (max-width: 1120px) {
+  .right-panel-wrap {
+    display: contents;
+  }
+
+  .right-panel-wrap .right-panel {
+    position: fixed;
+    top: 0;
+    height: 100vh;
+    width: 320px;
+    padding-top: 20px;
+    box-shadow: var(--shadow-drawer);
+    -webkit-mask-image: none;
+    mask-image: none;
+  }
+
+  .bubble-btn-right,
+  .bubble-reopen-right {
+    display: none !important;
+  }
+}
+
+@media (max-width: 780px) {
+  .sidebar-wrap {
+    display: contents;
+  }
+
+  .sidebar-wrap .sidebar {
+    position: fixed;
+    top: 0;
+    height: 100vh;
+    width: 274px;
+    box-shadow: var(--shadow-drawer);
+    -webkit-mask-image: none;
+    mask-image: none;
+  }
+
+  .bubble-btn-left,
+  .bubble-reopen-left {
+    display: none !important;
+  }
+}

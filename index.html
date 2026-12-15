@@ -11,7 +11,7 @@
 
   <link rel="stylesheet" href="src/css/style.css" />
 </head>
-<body>
+<body class="auth-pending">
   <!-- Barra superior exclusiva para Tablet/Mobile -->
   <header class="mobile-topbar">
     <button class="icon-btn" id="btn-open-menu" aria-label="Abrir menu">
@@ -29,87 +29,100 @@
   <!-- Overlay para drawers no mobile/tablet -->
   <div class="drawer-overlay" id="drawer-overlay"></div>
 
-  <div class="app-shell">
+  <!-- Bolhas flutuantes para reabrir abas no desktop -->
+  <button class="bubble-reopen bubble-reopen-left" id="btn-reopen-left" title="Abrir menu">
+    <span class="material-symbols-rounded">chevron_right</span>
+  </button>
+  <button class="bubble-reopen bubble-reopen-right" id="btn-reopen-right" title="Abrir agenda">
+    <span class="material-symbols-rounded">chevron_left</span>
+  </button>
+
+  <div class="app-shell" id="app-shell">
     <!-- ==================== SIDEBAR ESQUERDA ==================== -->
-    <aside class="sidebar" id="sidebar">
-      <div class="sidebar-header">
-        <div class="brand">
-          <div class="brand-mark">L</div>
-          <div class="brand-text">
-            <strong>LERP</strong>
-            <span>Gestão Inteligente</span>
+    <div class="panel-wrap sidebar-wrap" id="sidebar-wrap">
+      <button class="bubble-toggle-btn bubble-btn-left" id="btn-collapse-left" title="Recolher menu">
+        <span class="material-symbols-rounded">close</span>
+      </button>
+      <aside class="sidebar" id="sidebar">
+        <div class="sidebar-header">
+          <div class="brand">
+            <div class="brand-mark">L</div>
+            <div class="brand-text">
+              <strong>LERP</strong>
+              <span>Gestão Inteligente</span>
+            </div>
           </div>
-        </div>
-        <button class="icon-btn close-drawer-btn" id="btn-close-menu" aria-label="Fechar menu">
-          <span class="material-symbols-rounded">close</span>
-        </button>
-      </div>
-
-      <nav class="sidebar-nav">
-        <div class="nav-group">
-          <span class="nav-label">Geral</span>
-          <button class="nav-item active" data-section="dashboard">
-            <span class="material-symbols-rounded">grid_view</span>
-            <span>Início</span>
+          <button class="icon-btn close-drawer-btn" id="btn-close-menu" aria-label="Fechar menu">
+            <span class="material-symbols-rounded">close</span>
           </button>
         </div>
 
-        <div class="nav-group">
-          <span class="nav-label">Cadastros</span>
-          <button class="nav-item" data-section="clientes">
-            <span class="material-symbols-rounded">group</span>
-            <span>Clientes</span>
-          </button>
-          <button class="nav-item" data-section="fornecedores">
-            <span class="material-symbols-rounded">local_shipping</span>
-            <span>Fornecedores</span>
-          </button>
-          <button class="nav-item" data-section="produtos">
-            <span class="material-symbols-rounded">inventory_2</span>
-            <span>Produtos</span>
+        <nav class="sidebar-nav">
+          <div class="nav-group">
+            <span class="nav-label">Geral</span>
+            <button class="nav-item active" data-section="dashboard">
+              <span class="material-symbols-rounded">grid_view</span>
+              <span>Início</span>
+            </button>
+          </div>
+
+          <div class="nav-group">
+            <span class="nav-label">Cadastros</span>
+            <button class="nav-item" data-section="clientes">
+              <span class="material-symbols-rounded">group</span>
+              <span>Clientes</span>
+            </button>
+            <button class="nav-item" data-section="fornecedores">
+              <span class="material-symbols-rounded">local_shipping</span>
+              <span>Fornecedores</span>
+            </button>
+            <button class="nav-item" data-section="produtos">
+              <span class="material-symbols-rounded">inventory_2</span>
+              <span>Produtos</span>
+            </button>
+          </div>
+
+          <div class="nav-group">
+            <span class="nav-label">Operações</span>
+            <button class="nav-item" data-section="vendas">
+              <span class="material-symbols-rounded">shopping_bag</span>
+              <span>Pedidos de Venda</span>
+            </button>
+            <button class="nav-item" data-section="compras">
+              <span class="material-symbols-rounded">shopping_cart</span>
+              <span>Pedidos de Compra</span>
+            </button>
+          </div>
+
+          <div class="nav-group">
+            <span class="nav-label">Financeiro</span>
+            <button class="nav-item" data-section="despesas">
+              <span class="material-symbols-rounded">receipt_long</span>
+              <span>Despesas</span>
+            </button>
+            <button class="nav-item" data-section="balanco">
+              <span class="material-symbols-rounded">pie_chart</span>
+              <span>Balanço & PDF</span>
+            </button>
+          </div>
+
+          <div class="nav-group">
+            <span class="nav-label">Sistema</span>
+            <button class="nav-item" data-section="conta">
+              <span class="material-symbols-rounded">manage_accounts</span>
+              <span>Conta & Usuários</span>
+            </button>
+          </div>
+        </nav>
+
+        <div class="sidebar-footer">
+          <button class="nav-item" id="btn-export-backup">
+            <span class="material-symbols-rounded">download</span>
+            <span>Backup JSON</span>
           </button>
         </div>
-
-        <div class="nav-group">
-          <span class="nav-label">Operações</span>
-          <button class="nav-item" data-section="vendas">
-            <span class="material-symbols-rounded">shopping_bag</span>
-            <span>Pedidos de Venda</span>
-          </button>
-          <button class="nav-item" data-section="compras">
-            <span class="material-symbols-rounded">shopping_cart</span>
-            <span>Pedidos de Compra</span>
-          </button>
-        </div>
-
-        <div class="nav-group">
-          <span class="nav-label">Financeiro</span>
-          <button class="nav-item" data-section="despesas">
-            <span class="material-symbols-rounded">receipt_long</span>
-            <span>Despesas</span>
-          </button>
-          <button class="nav-item" data-section="balanco">
-            <span class="material-symbols-rounded">pie_chart</span>
-            <span>Balanço & PDF</span>
-          </button>
-        </div>
-
-        <div class="nav-group">
-          <span class="nav-label">Sistema</span>
-          <button class="nav-item" data-section="conta">
-            <span class="material-symbols-rounded">manage_accounts</span>
-            <span>Conta & Usuários</span>
-          </button>
-        </div>
-      </nav>
-
-      <div class="sidebar-footer">
-        <button class="nav-item" id="btn-export-backup">
-          <span class="material-symbols-rounded">download</span>
-          <span>Backup JSON</span>
-        </button>
-      </div>
-    </aside>
+      </aside>
+    </div>
 
     <!-- ==================== CONTEÚDO CENTRAL ==================== -->
     <main class="main-content" id="main-content">
@@ -185,43 +198,48 @@
     </main>
 
     <!-- ==================== PAINEL DIREITO (AGENDA) ==================== -->
-    <aside class="right-panel" id="right-panel">
-      <div class="right-panel-header-mobile">
-        <strong>Agenda & Entregas</strong>
-        <button class="icon-btn" id="btn-close-agenda" aria-label="Fechar agenda">
-          <span class="material-symbols-rounded">close</span>
+    <div class="panel-wrap right-panel-wrap" id="right-panel-wrap">
+      <button class="bubble-toggle-btn bubble-btn-right" id="btn-collapse-right" title="Recolher agenda">
+        <span class="material-symbols-rounded">close</span>
+      </button>
+      <aside class="right-panel" id="right-panel">
+        <div class="right-panel-header-mobile">
+          <strong>Agenda & Entregas</strong>
+          <button class="icon-btn" id="btn-close-agenda" aria-label="Fechar agenda">
+            <span class="material-symbols-rounded">close</span>
+          </button>
+        </div>
+
+        <div class="calendar-widget">
+          <div class="calendar-header">
+            <button class="cal-nav-btn" id="cal-prev" aria-label="Mês anterior">←</button>
+            <strong id="cal-month-label">dezembro de 2026</strong>
+            <button class="cal-nav-btn" id="cal-next" aria-label="Próximo mês">→</button>
+          </div>
+          <div class="calendar-weekdays">
+            <span>SEG</span><span>TER</span><span>QUA</span><span>QUI</span><span>SEX</span><span>SÁB</span><span>DOM</span>
+          </div>
+          <div class="calendar-days" id="cal-days"></div>
+        </div>
+
+        <button class="btn-primary full-width" id="btn-quick-venda">
+          <span class="material-symbols-rounded">add</span>
+          Novo pedido de venda
         </button>
-      </div>
 
-      <div class="calendar-widget">
-        <div class="calendar-header">
-          <button class="cal-nav-btn" id="cal-prev" aria-label="Mês anterior">←</button>
-          <strong id="cal-month-label">dezembro de 2026</strong>
-          <button class="cal-nav-btn" id="cal-next" aria-label="Próximo mês">→</button>
+        <div class="day-agenda">
+          <h3 id="agenda-date-title">Hoje</h3>
+          <p class="agenda-subtitle">Entregas de clientes e vencimentos do dia</p>
+          <div class="agenda-list" id="agenda-list">
+            <div class="empty-state compact">Sem entregas ou contas para este dia.</div>
+          </div>
         </div>
-        <div class="calendar-weekdays">
-          <span>SEG</span><span>TER</span><span>QUA</span><span>QUI</span><span>SEX</span><span>SÁB</span><span>DOM</span>
-        </div>
-        <div class="calendar-days" id="cal-days"></div>
-      </div>
 
-      <button class="btn-primary full-width" id="btn-quick-venda">
-        <span class="material-symbols-rounded">add</span>
-        Novo pedido de venda
-      </button>
-
-      <div class="day-agenda">
-        <h3 id="agenda-date-title">Hoje</h3>
-        <p class="agenda-subtitle">Entregas de clientes e vencimentos do dia</p>
-        <div class="agenda-list" id="agenda-list">
-          <div class="empty-state compact">Sem entregas ou contas para este dia.</div>
-        </div>
-      </div>
-
-      <button class="btn-secondary full-width" data-jump="vendas">
-        Ver todos os pedidos
-      </button>
-    </aside>
+        <button class="btn-secondary full-width" data-jump="vendas">
+          Ver todos os pedidos
+        </button>
+      </aside>
+    </div>
   </div>
 
   <script type="module" src="src/js/main.js"></script>
