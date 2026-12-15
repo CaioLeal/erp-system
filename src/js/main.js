@@ -4,6 +4,7 @@ import { initFornecedores } from './fornecedores.js';
 import { initProdutos } from './produtos.js';
 import { initVendas } from './vendas.js';
 import { initCompras } from './compras.js';
+import { initContas, renderContas } from './contas.js';
 import { initDespesas } from './despesas.js';
 import { initBalanco, renderBalanco } from './balanco.js';
 import { initDashboard, renderDashboard, renderAgenda } from './dashboard.js';
@@ -28,6 +29,7 @@ function switchSection(sectionId) {
   navItems.forEach((btn) => btn.classList.toggle('active', btn.dataset.section === sectionId));
   sections.forEach((sec) => sec.classList.toggle('active', sec.id === `view-${sectionId}`));
   if (sectionId === 'balanco') renderBalanco();
+  if (sectionId === 'contas') renderContas();
   closeDrawers();
   if (sectionId === 'dashboard') renderDashboard();
   if (sectionId === 'conta') renderConta();
@@ -137,6 +139,7 @@ initAuth(() => {
   initProdutos();
   initVendas();
   initCompras();
+  initContas();
   initDespesas();
   initBalanco();
   initDashboard(() => selectedDate);

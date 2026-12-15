@@ -5,6 +5,7 @@
 import { db, saveState, uid, formatBRL, getCategorias, addCategoriaOuSub } from './store.js';
 import { attachMoneyMask, parseMoney } from './masks.js';
 import { esc } from './security.js';
+import { openCategoriasModal } from './categorias.js';
 
 let searchTerm = '';
 let filterCat = 'todas';
@@ -34,7 +35,13 @@ export function renderDespesas() {
         <h1>Despesas</h1>
         <p class="subtitle">Combustível, divulgação, embalagens e outros gastos do dia a dia.</p>
       </div>
-      <button class="btn-primary" id="btn-nova-despesa">+ Nova despesa</button>
+      <div style="display:flex; gap:10px; flex-wrap:wrap;">
+        <button class="btn-secondary" id="btn-gerenciar-cats">
+          <span class="material-symbols-rounded">category</span>
+          Categorias
+        </button>
+        <button class="btn-primary" id="btn-nova-despesa">+ Nova despesa</button>
+      </div>
     </header>
 
     <div class="section-toolbar">
@@ -101,6 +108,10 @@ export function renderDespesas() {
   `;
 
   container.querySelector('#btn-nova-despesa')?.addEventListener('click', () => openDespesaModal());
+
+  container.querySelector('#btn-gerenciar-cats')?.addEventListener('click', () => {
+    openCategoriasModal(() => renderDespesas());
+  });
 
   const searchInput = container.querySelector('#search-despesas');
   searchInput?.addEventListener('input', (e) => {

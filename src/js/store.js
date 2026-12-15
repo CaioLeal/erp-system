@@ -137,3 +137,50 @@ export function addCategoriaOuSub(nomeCat, nomeSub = '') {
   }
   saveState();
 }
+
+/* ==========================================================================
+   FUNÇÕES DE EDITAR E EXCLUIR CATEGORIAS
+   ========================================================================== */
+export function renameCategoria(oldName, newName) {
+  const clean = newName.trim();
+  if (!clean || clean === oldName) return;
+  const cats = getCategorias();
+  const target = cats.find((c) => c.nome === oldName);
+  if (!target || cats.some((c) => c.nome.toLowerCase() === clean.toLowerCase())) return;
+
+  target.nome = clean;
+  db.despesas.forEach((d) => { if (d.categoria === oldName) d.categoria = clean; });
+  db.compras.forEach((c) => { if (c.categoria === oldName) c.categoria = clean; });
+  db.fornecedores.forEach((f) => { if (f.categoria === oldName) f.categoria = clean; });
+  saveState();
+}
+
+export function deleteCategoria(nome) {
+  db.categorias = getCategorias().filter((c) => c.nome !== nome);
+  saveState();
+}
+
+export function renameSubcategoria(catName, oldSub, newSub) {
+  const clean = newSub.trim();
+  if (!clean || clean === oldSub) return;
+  const cat = getCategorias().find((c) => c.nome === catName);
+  if (!cat) return;
+  const idx = cat.subcategorias.indexOf(oldSub);
+  if (idx === -1 || cat.subcategorias.some((s) => s.toLowerCase() === clean.toLowerCase())) return;
+
+  cat.subcategorias[idx] = clean;
+  db.despesas.forEach((d) => {
+    if (d.categoria === catName && d.subcategoria === oldSub) d.subcategoria = clean;
+  });
+  db.compras.forEach((c) => {
+    if (c.categoria === catName && c.subcategoria === oldSub) c.subcategoria = clean;
+  });
+  saveState();
+}
+
+export function deleteSubcategoria(catName, subName) {
+  const cat = getCategorias().find((c) => c.nome === catName);
+  if (!cat) return;
+  cat.subcategorias = cat.subcategorias.filter((s) => s !== subName);
+  saveState();
+}

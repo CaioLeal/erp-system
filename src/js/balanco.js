@@ -1,5 +1,5 @@
 /* ==========================================================================
-   BALANÇO & PDF — VISÃO GERENCIAL COMPACTA, TOP COMPRADORES E MÉDIA SEMANAL
+   BALANÇO & PDF — REGIME DE CAIXA (SÓ BAIXADOS), TOP COMPRADORES E MÉDIAS
    ========================================================================== */
 
 import Chart from 'chart.js/auto';
@@ -7,6 +7,7 @@ import { jsPDF } from 'jspdf';
 import autoTable from 'jspdf-autotable';
 import { db, subscribe, formatBRL } from './store.js';
 import { esc } from './security.js';
+import { isVendaPaga, isCompraPaga, isDespesaPaga } from './contas.js';
 
 function getCurrentMonthRange() {
   const now = new Date();
@@ -41,7 +42,7 @@ function calcWeeksInPeriod(vendas) {
   let d2 = endDate ? new Date(`${endDate}T00:00:00`) : null;
 
   if (!d1 || !d2) {
-    const dates = vendas.map((v) => v.data).filter(Boolean).sort();
+    const dates = vendas.map((v) => v.dataPagamento || v.data).filter(Boolean).sort();
     if (dates.length >= 2) {
       d1 = d1 || new Date(`${dates[0]}T00:00:00`);
       d2 = d2 || new Date(`${dates[dates.length - 1]}T00:00:00`);
@@ -61,9 +62,16 @@ function getFilteredData() {
     return true;
   };
 
-  const vendas = db.vendas.filter((v) => v.status !== 'cancelado' && matchPeriod(v.data));
-  const compras = db.compras.filter((c) => matchPeriod(c.data));
-  const despesas = db.despesas.filter((d) => matchPeriod(d.data));
+  // Só entram no Balanço os lançamentos pagos/baixados (pedidos antigos já entram automaticamente)
+  const vendas = db.vendas.filter(
+    (v) => v.status !== 'cancelado' && isVendaPaga(v) && matchPeriod(v.dataPagamento || v.data)
+  );
+  const compras = db.compras.filter(
+    (c) => c.status !== 'cancelado' && isCompraPaga(c) && matchPeriod(c.dataPagamento || c.data)
+  );
+  const despesas = db.despesas.filter(
+    (d) => isDespesaPaga(d) && matchPeriod(d.dataPagamento || d.data)
+  );
 
   const totalEntradas = vendas.reduce((acc, v) => acc + (Number(v.liquido) || 0), 0);
   const totalTaxasCartao = vendas.reduce((acc, v) => acc + (Number(v.taxaCartao) || 0), 0);
@@ -96,7 +104,7 @@ function getFilteredData() {
   vendas.forEach((v) => {
     (v.itens || []).forEach((it) => {
       const prodObj = db.produtos.find((p) => p.id === it.produtoId);
-      const nome = prodObj?.nome || 'Produto';
+      const nome = it.produtoNome || prodObj?.nome || 'Produto';
       if (!prodMap[nome]) prodMap[nome] = { nome, qtd: 0, total: 0 };
       const q = Number(it.qtd) || 0;
       prodMap[nome].qtd += q;
@@ -151,7 +159,7 @@ export function renderBalanco() {
     <header class="page-header balanco-header-compact">
       <div>
         <h1>Balanço & PDF</h1>
-        <p class="subtitle">Visão geral financeira, médias semanais e rankings do período.</p>
+        <p class="subtitle">Visão geral financeira (somente valores baixados/recebidos), médias e rankings.</p>
       </div>
       <button class="btn-primary" id="btn-export-pdf">
         <span class="material-symbols-rounded">picture_as_pdf</span>
@@ -204,7 +212,7 @@ export function renderBalanco() {
       </div>
     </div>
 
-    <!-- Bento Grid 3 colunas no desktop (cabe na tela sem rolar) -->
+    <!-- Bento Grid 3 colunas no desktop -->
     <div class="balanco-bento">
       <article class="card balanco-card-compact">
         <h2 class="card-title">Onde o dinheiro foi gasto</h2>

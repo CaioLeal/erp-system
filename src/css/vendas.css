@@ -1,5 +1,5 @@
 /* ==========================================================================
-   VENDAS & PRODUTOS — STATUS PILLS, ITENS E RESUMO FINANCEIRO
+   VENDAS, PRODUTOS & CONTAS — STATUS PILLS, ITENS E ABA A RECEBER / PAGAR
    ========================================================================== */
 
 .toolbar-filters {
@@ -132,6 +132,150 @@
   font-family: var(--font-display);
   font-size: 16px;
   font-weight: 800;
+}
+
+/* Botão inline de criar categoria */
+.cat-select-row {
+  display: flex;
+  gap: 6px;
+  align-items: center;
+}
+
+.cat-select-row select {
+  flex: 1;
+  min-width: 0;
+}
+
+.btn-mini-add {
+  flex-shrink: 0;
+  height: 40px;
+  padding: 0 11px;
+  border-radius: var(--radius-sm);
+  border: 1.5px dashed var(--accent-light);
+  background: var(--accent-soft);
+  color: var(--accent);
+  font-weight: 700;
+  font-size: 12px;
+  cursor: pointer;
+  transition: all 0.18s ease;
+}
+
+.btn-mini-add:hover {
+  background: var(--accent);
+  color: #ffffff;
+  border-style: solid;
+}
+
+/* Status Duplo (Entrega + Financeiro) */
+.status-stack {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 5px;
+}
+
+.pay-badge {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  padding: 3px 9px;
+  border-radius: 999px;
+  font-size: 11px;
+  font-weight: 700;
+  letter-spacing: 0.01em;
+}
+
+.pay-pago {
+  background: var(--positive-bg);
+  color: var(--positive);
+}
+
+.pay-pendente {
+  background: var(--negative-bg);
+  color: var(--negative);
+}
+
+.pay-parcial {
+  background: var(--warning-bg);
+  color: var(--warning);
+}
+
+.delivery-date-tag {
+  color: var(--accent);
+  font-weight: 600;
+}
+
+/* Contas a Receber & Pagar */
+.contas-kpis {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 14px;
+  margin-bottom: 18px;
+}
+
+.contas-tabs {
+  display: inline-flex;
+  gap: 6px;
+  background: var(--bg-card);
+  border: 1px solid var(--border-subtle);
+  padding: 5px;
+  border-radius: var(--radius-md);
+  box-shadow: var(--shadow-xs);
+  flex-wrap: wrap;
+}
+
+.contas-tab {
+  border: none;
+  background: transparent;
+  padding: 8px 14px;
+  border-radius: var(--radius-sm);
+  font-size: 12.5px;
+  font-weight: 600;
+  color: var(--text-secondary);
+  cursor: pointer;
+  transition: all 0.18s ease;
+}
+
+.contas-tab:hover {
+  color: var(--accent);
+  background: var(--bg-hover);
+}
+
+.contas-tab.active {
+  background: var(--accent-gradient);
+  color: #ffffff;
+  box-shadow: var(--accent-glow);
+}
+
+.btn-baixa {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 7px 13px;
+  border-radius: 999px;
+  border: none;
+  background: var(--positive-bg);
+  color: var(--positive);
+  font-size: 12px;
+  font-weight: 700;
+  cursor: pointer;
+  transition: all 0.2s var(--ease-spring);
+}
+
+.btn-baixa .material-symbols-rounded {
+  font-size: 16px;
+}
+
+.btn-baixa:hover {
+  background: var(--positive);
+  color: #ffffff;
+  transform: translateY(-1px);
+}
+
+@media (max-width: 780px) {
+  .contas-kpis {
+    grid-template-columns: 1fr;
+  }
 }
 
 @media (max-width: 600px) {

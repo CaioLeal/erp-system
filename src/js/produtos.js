@@ -1,9 +1,12 @@
 /* ==========================================================================
-   PRODUTOS — CATÁLOGO ALHO NOBRE (CUSTO, PREÇO DIRETO, PREÇO APP, ESTOQUE)
+   PRODUTOS — CADASTRO, BUSCA, PREÇOS (DIRETO / APP) E ESTOQUE
    ========================================================================== */
 
 import { db, saveState, uid, formatBRL } from './store.js';
 import { attachMoneyMask, parseMoney } from './masks.js';
+import { esc } from './security.js';
+
+let searchTerm = '';
 
 export function initProdutos() {
   renderProdutos();
@@ -13,18 +16,33 @@ export function renderProdutos() {
   const container = document.getElementById('view-produtos');
   if (!container) return;
 
+  const filtrados = db.produtos.filter((p) => {
+    const q = searchTerm.toLowerCase();
+    return (
+      (p.nome || '').toLowerCase().includes(q) ||
+      (p.peso || '').toLowerCase().includes(q)
+    );
+  });
+
   container.innerHTML = `
     <header class="page-header">
       <div>
         <h1>Produtos</h1>
-        <p class="subtitle">Tabela de preços (Direto vs. Apps), custo unitário e estoque.</p>
+        <p class="subtitle">Catálogo de produtos, custos, preços (direto e apps) e estoque.</p>
       </div>
       <button class="btn-primary" id="btn-novo-produto">+ Novo produto</button>
     </header>
 
+    <div class="section-toolbar">
+      <div class="search-box">
+        <span class="material-symbols-rounded">search</span>
+        <input type="text" id="search-produtos" placeholder="Buscar produto por nome ou peso..." value="${esc(searchTerm)}" />
+      </div>
+    </div>
+
     ${
-      db.produtos.length === 0
-        ? `<div class="empty-state">Nenhum produto cadastrado.</div>`
+      filtrados.length === 0
+        ? `<div class="empty-state">Nenhum produto encontrado. Clique em <strong>+ Novo produto</strong>.</div>`
         : `
       <div class="table-wrap">
         <table class="erp-table">
@@ -33,41 +51,37 @@ export function renderProdutos() {
               <th>Produto</th>
               <th>Custo</th>
               <th>Preço Direto</th>
-              <th>Preço Apps</th>
-              <th>Margem (Direto)</th>
+              <th>Preço App</th>
               <th>Estoque</th>
               <th style="text-align:right">Ações</th>
             </tr>
           </thead>
           <tbody>
-            ${db.produtos
-              .map((p) => {
-                const lucro = (Number(p.precoDireto) || 0) - (Number(p.custo) || 0);
-                const margem = p.precoDireto > 0 ? Math.round((lucro / p.precoDireto) * 100) : 0;
-                return `
-                  <tr>
-                    <td>
-                      <div class="cell-main">${p.nome}</div>
-                      <div class="cell-sub">${p.peso || '—'}</div>
-                    </td>
-                    <td>${formatBRL(p.custo)}</td>
-                    <td><strong>${formatBRL(p.precoDireto)}</strong></td>
-                    <td>${formatBRL(p.precoApp)}</td>
-                    <td><span class="badge">${margem}%</span></td>
-                    <td>${p.estoque ?? 0} un.</td>
-                    <td>
-                      <div class="row-actions">
-                        <button class="icon-btn" data-edit-prod="${p.id}" title="Editar">
-                          <span class="material-symbols-rounded">edit</span>
-                        </button>
-                        <button class="icon-btn btn-danger-ghost" data-del-prod="${p.id}" title="Excluir">
-                          <span class="material-symbols-rounded">delete</span>
-                        </button>
-                      </div>
-                    </td>
-                  </tr>
-                `;
-              })
+            ${filtrados
+              .map(
+                (p) => `
+              <tr>
+                <td>
+                  <div class="cell-main">${esc(p.nome)}</div>
+                  ${p.peso ? `<div class="cell-sub">${esc(p.peso)}</div>` : ''}
+                </td>
+                <td>${formatBRL(p.custo)}</td>
+                <td><strong class="text-positive">${formatBRL(p.precoDireto)}</strong></td>
+                <td>${formatBRL(p.precoApp)}</td>
+                <td><span class="badge">${Number(p.estoque) || 0} un.</span></td>
+                <td>
+                  <div class="row-actions">
+                    <button class="icon-btn" data-edit-prod="${esc(p.id)}" title="Editar">
+                      <span class="material-symbols-rounded">edit</span>
+                    </button>
+                    <button class="icon-btn btn-danger-ghost" data-del-prod="${esc(p.id)}" title="Excluir">
+                      <span class="material-symbols-rounded">delete</span>
+                    </button>
+                  </div>
+                </td>
+              </tr>
+            `
+              )
               .join('')}
           </tbody>
         </table>
@@ -77,6 +91,15 @@ export function renderProdutos() {
   `;
 
   container.querySelector('#btn-novo-produto')?.addEventListener('click', () => openProdutoModal());
+
+  const searchInput = container.querySelector('#search-produtos');
+  searchInput?.addEventListener('input', (e) => {
+    searchTerm = e.target.value;
+    renderProdutos();
+    const el = document.getElementById('search-produtos');
+    el?.focus();
+    el?.setSelectionRange(el.value.length, el.value.length);
+  });
 
   container.querySelectorAll('[data-edit-prod]').forEach((btn) => {
     btn.addEventListener('click', () => {
@@ -108,27 +131,27 @@ function openProdutoModal(prod = null) {
         <div class="form-grid">
           <div class="form-field full">
             <label>Nome do produto *</label>
-            <input name="nome" required value="${prod?.nome || ''}" placeholder="Ex: Alho Nobre 500g (Pote 600ml)" />
+            <input name="nome" required value="${esc(prod?.nome || '')}" placeholder="Ex: Alho Nobre 250g (Pote 240ml)" />
           </div>
           <div class="form-field">
-            <label>Peso / Embalagem</label>
-            <input name="peso" value="${prod?.peso || ''}" placeholder="Ex: 500g" />
+            <label>Peso / Tamanho</label>
+            <input name="peso" value="${esc(prod?.peso || '')}" placeholder="Ex: 250g, 500g, 1kg..." />
           </div>
           <div class="form-field">
-            <label>Estoque atual (un.)</label>
-            <input name="estoque" type="number" min="0" value="${prod?.estoque ?? 0}" />
+            <label>Estoque (un.)</label>
+            <input name="estoque" type="number" min="0" value="${Number(prod?.estoque) || 0}" />
           </div>
           <div class="form-field">
             <label>Custo unitário (R$)</label>
-            <input name="custo" type="text" value="${prod?.custo ?? 0}" />
+            <input name="custo" id="prod-custo" type="text" value="${prod?.custo ?? 0}" />
           </div>
           <div class="form-field">
-            <label>Preço venda direta (R$)</label>
-            <input name="precoDireto" type="text" value="${prod?.precoDireto ?? 0}" />
+            <label>Preço Direto (R$)</label>
+            <input name="precoDireto" id="prod-direto" type="text" value="${prod?.precoDireto ?? 0}" />
           </div>
           <div class="form-field full">
-            <label>Preço apps — iFood / Keeta / 99Food (R$)</label>
-            <input name="precoApp" type="text" value="${prod?.precoApp ?? 0}" />
+            <label>Preço Apps / Delivery (R$)</label>
+            <input name="precoApp" id="prod-app" type="text" value="${prod?.precoApp ?? 0}" />
           </div>
         </div>
         <div class="modal-footer">
@@ -140,11 +163,9 @@ function openProdutoModal(prod = null) {
   `;
 
   document.body.appendChild(backdrop);
-
-  // Aplica a máscara R$ 0,00 nos 3 campos de preço
-  attachMoneyMask(backdrop.querySelector('input[name="custo"]'));
-  attachMoneyMask(backdrop.querySelector('input[name="precoDireto"]'));
-  attachMoneyMask(backdrop.querySelector('input[name="precoApp"]'));
+  attachMoneyMask(backdrop.querySelector('#prod-custo'));
+  attachMoneyMask(backdrop.querySelector('#prod-direto'));
+  attachMoneyMask(backdrop.querySelector('#prod-app'));
 
   const close = () => backdrop.remove();
   backdrop.querySelector('#close-modal').addEventListener('click', close);
@@ -154,7 +175,7 @@ function openProdutoModal(prod = null) {
   backdrop.querySelector('#form-produto').addEventListener('submit', (e) => {
     e.preventDefault();
     const raw = Object.fromEntries(new FormData(e.target));
-    const data = {
+    const payload = {
       nome: raw.nome.trim(),
       peso: raw.peso.trim(),
       estoque: Number(raw.estoque) || 0,
@@ -164,9 +185,9 @@ function openProdutoModal(prod = null) {
     };
 
     if (prod) {
-      Object.assign(prod, data);
+      Object.assign(prod, payload);
     } else {
-      db.produtos.push({ id: uid('prod'), ...data });
+      db.produtos.unshift({ id: uid('prod'), createdAt: new Date().toISOString(), ...payload });
     }
 
     saveState();

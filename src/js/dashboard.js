@@ -71,19 +71,17 @@ export function renderDashboard() {
     else porCanal.Outros++;
   });
 
-  const pedidosHoje = vendasAtivas.filter((v) => v.data === hojeISO);
+  const pedidosHoje = vendasAtivas.filter((v) => (v.dataEntrega || v.dataPrevisaoEntrega || v.data) === hojeISO);
   if (!selectedVendaId || !pedidosHoje.some((p) => p.id === selectedVendaId)) {
     selectedVendaId = pedidosHoje[0]?.id || null;
   }
   const vendaSelecionada = pedidosHoje.find((p) => p.id === selectedVendaId) || null;
 
-  // Subtítulo do topo
   const sub = document.getElementById('greeting-subtitle');
   if (sub) {
-    sub.textContent = `Hoje você tem ${pedidosHoje.length} pedido(s) registrado(s). Faturamento do mês: ${formatBRL(faturamentoMes)}.`;
+    sub.textContent = `Hoje você tem ${pedidosHoje.length} entrega(s)/pedido(s). Faturamento do mês: ${formatBRL(faturamentoMes)}.`;
   }
 
-  // Atualiza os cards do grid
   const grid = view.querySelector('.dashboard-grid');
   grid.innerHTML = `
     <article class="card">
@@ -125,10 +123,10 @@ export function renderDashboard() {
     </article>
 
     <article class="card">
-      <h2 class="card-title">Pedidos de hoje</h2>
+      <h2 class="card-title">Entregas de hoje</h2>
       ${
         pedidosHoje.length === 0
-          ? `<div class="empty-state">Nenhum pedido registrado para hoje.</div>`
+          ? `<div class="empty-state">Nenhum pedido ou entrega para hoje.</div>`
           : `
         <div class="today-list">
           ${pedidosHoje
@@ -183,7 +181,6 @@ export function renderDashboard() {
     </article>
   `;
 
-  // Editar meta mensal
   grid.querySelector('#btn-edit-meta')?.addEventListener('click', () => {
     const nova = prompt('Nova meta mensal de faturamento (R$):', String(db.metaMensal));
     if (nova === null) return;
@@ -194,7 +191,6 @@ export function renderDashboard() {
     }
   });
 
-  // Selecionar pedido de hoje
   grid.querySelectorAll('[data-pick-venda]').forEach((btn) => {
     btn.addEventListener('click', () => {
       selectedVendaId = btn.dataset.pickVenda;
@@ -202,7 +198,6 @@ export function renderDashboard() {
     });
   });
 
-  // Troca rápida de status
   grid.querySelector('#quick-status-select')?.addEventListener('change', (e) => {
     if (!vendaSelecionada) return;
     vendaSelecionada.status = e.target.value;
@@ -224,7 +219,6 @@ function renderCharts(weekISOs, vendasSemana) {
     vendasSemana.filter((v) => v.data === iso).reduce((acc, v) => acc + (Number(v.liquido) || 0), 0)
   );
 
-  // Acumulado da semana vs meta proporcional semanal
   let acc = 0;
   const acumulado = dailyTotals.map((v) => (acc += v));
   const metaSemanal = (Number(db.metaMensal) || 0) / 4;
@@ -281,9 +275,13 @@ export function renderAgenda(dateObj) {
   if (!list) return;
 
   const iso = toISODate(dateObj);
-  const vendasDia = db.vendas.filter((v) => v.data === iso && v.status !== 'cancelado');
+  const vendasDia = db.vendas.filter(
+    (v) => (v.dataEntrega || v.dataPrevisaoEntrega || v.data) === iso && v.status !== 'cancelado'
+  );
   const despesasDia = db.despesas.filter((d) => d.data === iso);
-  const comprasDia = db.compras.filter((c) => c.data === iso);
+  const comprasDia = db.compras.filter(
+    (c) => (c.dataEntrega || c.dataPrevisaoEntrega || c.data) === iso && c.status !== 'cancelado'
+  );
 
   const items = [
     ...vendasDia.map((v) => ({

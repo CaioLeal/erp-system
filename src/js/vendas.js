@@ -1,13 +1,15 @@
 /* ==========================================================================
-   PEDIDOS DE VENDA — AUTOCOMPLETE, MOEDA BRL, TOGGLE R$ / % E DUPLICAR
+   PEDIDOS DE VENDA — PREVISÃO DE ENTREGA/PAGAMENTO E INTEGRAÇÃO FINANCEIRA
    ========================================================================== */
 
 import { db, saveState, uid, formatBRL } from './store.js';
 import { attachAutocomplete, attachMoneyMask, parseMoney } from './masks.js';
+import { esc } from './security.js';
 
 let searchTerm = '';
 let filterCanal = 'todos';
 let filterStatus = 'todos';
+let filterPagamento = 'todos';
 
 const STATUS_MAP = {
   aberto: { label: 'Em aberto', cls: 'status-aberto' },
@@ -15,6 +17,22 @@ const STATUS_MAP = {
   entregue: { label: 'Entregue', cls: 'status-entregue' },
   cancelado: { label: 'Cancelado', cls: 'status-cancelado' },
 };
+
+const PAY_STATUS_MAP = {
+  pendente: { label: 'A receber', cls: 'pay-pendente' },
+  pago: { label: 'Recebido', cls: 'pay-pago' },
+};
+
+function getVendaPayStatus(v) {
+  if (v.statusPagamento) return v.statusPagamento;
+  // Pedidos antigos (já concluídos) continuam aparecendo como recebidos
+  return v.status === 'cancelado' ? 'pendente' : 'pago';
+}
+
+function formatDateBR(iso) {
+  if (!iso) return '—';
+  return iso.split('-').reverse().join('/');
+}
 
 export function initVendas() {
   renderVendas();
@@ -32,14 +50,16 @@ export function renderVendas() {
       (v.numero || '').toLowerCase().includes(q);
     const matchCanal = filterCanal === 'todos' || v.canal === filterCanal;
     const matchStatus = filterStatus === 'todos' || v.status === filterStatus;
-    return matchText && matchCanal && matchStatus;
+    const payStatus = getVendaPayStatus(v);
+    const matchPay = filterPagamento === 'todos' || payStatus === filterPagamento;
+    return matchText && matchCanal && matchStatus && matchPay;
   });
 
   container.innerHTML = `
     <header class="page-header">
       <div>
         <h1>Pedidos de Venda</h1>
-        <p class="subtitle">Controle de pedidos, descontos, taxas de apps e status de entrega.</p>
+        <p class="subtitle">Encomendas, previsões de entrega e lançamentos automáticos em A Receber.</p>
       </div>
       <button class="btn-primary" id="btn-nova-venda">+ Novo pedido</button>
     </header>
@@ -47,7 +67,7 @@ export function renderVendas() {
     <div class="section-toolbar">
       <div class="search-box">
         <span class="material-symbols-rounded">search</span>
-        <input type="text" id="search-vendas" placeholder="Buscar por cliente ou nº do pedido..." value="${searchTerm}" />
+        <input type="text" id="search-vendas" placeholder="Buscar por cliente ou nº do pedido..." value="${esc(searchTerm)}" />
       </div>
       <div class="toolbar-filters">
         <select class="filter-select" id="filter-canal">
@@ -62,6 +82,12 @@ export function renderVendas() {
             .map(([k, v]) => `<option value="${k}" ${filterStatus === k ? 'selected' : ''}>${v.label}</option>`)
             .join('')}
         </select>
+        <select class="filter-select" id="filter-pay">
+          <option value="todos">Todos pagamentos</option>
+          ${Object.entries(PAY_STATUS_MAP)
+            .map(([k, v]) => `<option value="${k}" ${filterPagamento === k ? 'selected' : ''}>${v.label}</option>`)
+            .join('')}
+        </select>
       </div>
     </div>
 
@@ -73,11 +99,11 @@ export function renderVendas() {
         <table class="erp-table">
           <thead>
             <tr>
-              <th>Pedido / Data</th>
+              <th>Pedido / Datas</th>
               <th>Cliente</th>
               <th>Canal</th>
               <th>Bruto / Líquido</th>
-              <th>Status</th>
+              <th>Entrega / Financeiro</th>
               <th style="text-align:right">Ações</th>
             </tr>
           </thead>
@@ -85,32 +111,41 @@ export function renderVendas() {
             ${filtradas
               .map((v) => {
                 const st = STATUS_MAP[v.status] || STATUS_MAP.aberto;
-                const dataFmt = v.data ? v.data.split('-').reverse().join('/') : '—';
+                const payKey = getVendaPayStatus(v);
+                const pay = PAY_STATUS_MAP[payKey] || PAY_STATUS_MAP.pago;
+                const prevEnt = v.dataPrevisaoEntrega || v.dataEntrega;
+                const showPrev = prevEnt && prevEnt !== v.data;
                 return `
                   <tr>
                     <td>
-                      <div class="cell-main">${v.numero}</div>
-                      <div class="cell-sub">${dataFmt}</div>
+                      <div class="cell-main">${esc(v.numero)}</div>
+                      <div class="cell-sub">Ped: ${formatDateBR(v.data)}</div>
+                      ${showPrev ? `<div class="cell-sub delivery-date-tag">${v.dataEntrega ? 'Entregue' : 'Prev. Ent'}: ${formatDateBR(v.dataEntrega || prevEnt)}</div>` : ''}
                     </td>
                     <td>
-                      <div class="cell-main">${v.clienteNome || 'Cliente avulso'}</div>
-                      <div class="cell-sub">${v.itens?.length || 0} item(ns) • ${v.pagamento || 'PIX'}</div>
+                      <div class="cell-main">${esc(v.clienteNome || 'Cliente avulso')}</div>
+                      <div class="cell-sub">${v.itens?.length || 0} item(ns) • ${esc(v.pagamento || 'PIX')}</div>
                     </td>
-                    <td><span class="badge">${v.canal}</span></td>
+                    <td><span class="badge">${esc(v.canal)}</span></td>
                     <td>
                       <div class="cell-main text-positive">${formatBRL(v.liquido)}</div>
                       <div class="cell-sub">Bruto: ${formatBRL(v.bruto)}</div>
                     </td>
-                    <td><span class="status-badge ${st.cls}">${st.label}</span></td>
+                    <td>
+                      <div class="status-stack">
+                        <span class="status-badge ${st.cls}">${st.label}</span>
+                        ${v.status !== 'cancelado' ? `<span class="pay-badge ${pay.cls}">${pay.label}</span>` : ''}
+                      </div>
+                    </td>
                     <td>
                       <div class="row-actions">
-                        <button class="icon-btn" data-copy-venda="${v.id}" title="Duplicar pedido">
+                        <button class="icon-btn" data-copy-venda="${esc(v.id)}" title="Duplicar pedido">
                           <span class="material-symbols-rounded">content_copy</span>
                         </button>
-                        <button class="icon-btn" data-edit-venda="${v.id}" title="Editar">
+                        <button class="icon-btn" data-edit-venda="${esc(v.id)}" title="Editar">
                           <span class="material-symbols-rounded">edit</span>
                         </button>
-                        <button class="icon-btn btn-danger-ghost" data-del-venda="${v.id}" title="Excluir">
+                        <button class="icon-btn btn-danger-ghost" data-del-venda="${esc(v.id)}" title="Excluir">
                           <span class="material-symbols-rounded">delete</span>
                         </button>
                       </div>
@@ -147,6 +182,11 @@ export function renderVendas() {
     renderVendas();
   });
 
+  container.querySelector('#filter-pay')?.addEventListener('change', (e) => {
+    filterPagamento = e.target.value;
+    renderVendas();
+  });
+
   container.querySelectorAll('[data-copy-venda]').forEach((btn) => {
     btn.addEventListener('click', () => {
       const venda = db.vendas.find((v) => v.id === btn.dataset.copyVenda);
@@ -171,35 +211,81 @@ export function renderVendas() {
   });
 }
 
+function buildItemFromProd(prod, canal = 'Direto') {
+  return {
+    produtoId: prod?.id || '',
+    produtoNome: prod?.nome || '',
+    qtd: 1,
+    precoUnit: canal === 'Direto' ? Number(prod?.precoDireto) || 0 : Number(prod?.precoApp || prod?.precoDireto) || 0,
+    custoUnit: Number(prod?.custo) || 0,
+  };
+}
+
 export function openVendaModal(venda = null, isCopy = false) {
   const hoje = new Date().toISOString().slice(0, 10);
+
   const itens = venda?.itens?.length
-    ? structuredClone(venda.itens)
-    : [{ produtoId: db.produtos[0]?.id || '', qtd: 1, precoUnit: db.produtos[0]?.precoDireto || 0 }];
+    ? structuredClone(venda.itens).map((it) => {
+        const prodAtual = db.produtos.find((p) => p.id === it.produtoId);
+        if (isCopy && prodAtual) {
+          return {
+            ...it,
+            produtoNome: prodAtual.nome,
+            custoUnit: Number(prodAtual.custo) || 0,
+          };
+        }
+        return {
+          ...it,
+          produtoNome: it.produtoNome || prodAtual?.nome || 'Produto',
+          custoUnit: it.custoUnit !== undefined ? Number(it.custoUnit) : Number(prodAtual?.custo) || 0,
+        };
+      })
+    : [buildItemFromProd(db.produtos[0], 'Direto')];
 
   let descontoTipo = venda?.descontoTipo || 'R$';
   let taxaTipo = venda?.taxaTipo || 'R$';
   let taxaCartaoTipo = venda?.taxaCartaoTipo || '%';
   const statusInicial = !isCopy && venda?.status ? venda.status : 'aberto';
+  const payInicial = !isCopy && venda ? getVendaPayStatus(venda) : 'pendente';
+
+  const dataPedidoIni = !isCopy && venda?.data ? venda.data : hoje;
+  const dataPrevEntregaIni = !isCopy && venda ? (venda.dataPrevisaoEntrega || venda.dataEntrega || venda.data || hoje) : hoje;
+  const dataEntregaIni = !isCopy && venda?.dataEntrega ? venda.dataEntrega : '';
+  const dataPrevPagIni = !isCopy && venda ? (venda.dataPrevisaoPagamento || venda.dataPrevisaoEntrega || venda.data || hoje) : hoje;
 
   const backdrop = document.createElement('div');
   backdrop.className = 'modal-backdrop';
   backdrop.innerHTML = `
     <div class="modal-card modal-lg">
       <div class="modal-header">
-        <h2>${venda && !isCopy ? `Editar ${venda.numero}` : 'Novo pedido de venda'}</h2>
+        <h2>${venda && !isCopy ? `Editar ${esc(venda.numero)}` : 'Novo pedido de venda'}</h2>
         <button class="icon-btn" id="close-modal"><span class="material-symbols-rounded">close</span></button>
       </div>
       <form id="form-venda">
         <div class="form-grid">
-          <div class="form-field">
+          <div class="form-field full">
             <label>Cliente *</label>
-            <input name="clienteNome" id="venda-cliente-input" autocomplete="off" value="${venda?.clienteNome || ''}" placeholder="Digite para buscar cliente..." required />
+            <input name="clienteNome" id="venda-cliente-input" autocomplete="off" value="${esc(venda?.clienteNome || '')}" placeholder="Digite nome ou apelido..." required />
+          </div>
+
+          <div class="form-field">
+            <label>Data do pedido *</label>
+            <input name="data" type="date" value="${dataPedidoIni}" required />
           </div>
           <div class="form-field">
-            <label>Data do pedido / entrega</label>
-            <input name="data" type="date" value="${!isCopy && venda?.data ? venda.data : hoje}" required />
+            <label>Previsão de entrega</label>
+            <input name="dataPrevisaoEntrega" type="date" value="${dataPrevEntregaIni}" />
           </div>
+
+          <div class="form-field">
+            <label>Data de entrega efetiva (opcional)</label>
+            <input name="dataEntrega" id="venda-data-entrega" type="date" value="${dataEntregaIni}" />
+          </div>
+          <div class="form-field">
+            <label>Previsão de pagamento</label>
+            <input name="dataPrevisaoPagamento" type="date" value="${dataPrevPagIni}" />
+          </div>
+
           <div class="form-field">
             <label>Canal de venda</label>
             <select name="canal" id="venda-canal">
@@ -209,11 +295,27 @@ export function openVendaModal(venda = null, isCopy = false) {
             </select>
           </div>
           <div class="form-field">
-            <label>Pagamento</label>
+            <label>Forma de pagamento</label>
             <select name="pagamento">
               ${['PIX', 'Dinheiro', 'Cartão', 'Repasse App']
                 .map((opt) => `<option value="${opt}" ${venda?.pagamento === opt ? 'selected' : ''}>${opt}</option>`)
                 .join('')}
+            </select>
+          </div>
+
+          <div class="form-field">
+            <label>Status do pedido</label>
+            <select name="status" id="venda-status-select">
+              ${Object.entries(STATUS_MAP)
+                .map(([k, v]) => `<option value="${k}" ${statusInicial === k ? 'selected' : ''}>${v.label}</option>`)
+                .join('')}
+            </select>
+          </div>
+          <div class="form-field">
+            <label>Pagamento (vai p/ A Receber se pendente)</label>
+            <select name="statusPagamento">
+              <option value="pendente" ${payInicial === 'pendente' ? 'selected' : ''}>A receber (lançar em Contas)</option>
+              <option value="pago" ${payInicial === 'pago' ? 'selected' : ''}>Já recebido (entra no Balanço)</option>
             </select>
           </div>
 
@@ -239,8 +341,8 @@ export function openVendaModal(venda = null, isCopy = false) {
             </div>
           </div>
 
-          <div class="form-field" id="field-taxa-cartao" style="${venda?.pagamento === 'Cartão' ? '' : 'display:none;'}">
-            <label>Taxa do cartão</label>
+          <div class="form-field full" id="field-taxa-cartao" style="${venda?.pagamento === 'Cartão' ? '' : 'display:none;'}">
+            <label>Taxa do cartão (maquininha)</label>
             <div class="input-toggle-group">
               <input id="venda-taxa-cartao" type="text" value="${venda?.taxaCartaoValor ?? 0}" />
               <div class="unit-toggle" id="toggle-taxa-cartao">
@@ -248,15 +350,6 @@ export function openVendaModal(venda = null, isCopy = false) {
                 <button type="button" data-unit="%" class="${taxaCartaoTipo === '%' ? 'active' : ''}">%</button>
               </div>
             </div>
-          </div>
-
-          <div class="form-field full">
-            <label>Status</label>
-            <select name="status">
-              ${Object.entries(STATUS_MAP)
-                .map(([k, v]) => `<option value="${k}" ${statusInicial === k ? 'selected' : ''}>${v.label}</option>`)
-                .join('')}
-            </select>
           </div>
         </div>
 
@@ -271,7 +364,11 @@ export function openVendaModal(venda = null, isCopy = false) {
         <div class="order-summary">
           <div><span>Subtotal</span><strong id="sum-bruto">R$ 0,00</strong></div>
           <div><span>Desconto + Taxa</span><strong class="text-negative" id="sum-deducoes">R$ 0,00</strong></div>
-          <div><span>Líquido recebido</span><strong class="text-positive" id="sum-liquido">R$ 0,00</strong></div>
+          <div>
+            <span>Líquido recebido</span>
+            <strong class="text-positive" id="sum-liquido">R$ 0,00</strong>
+            <small id="sum-lucro" style="display:block; font-size:11px; color:var(--text-muted); margin-top:2px;"></small>
+          </div>
         </div>
 
         <div class="modal-footer">
@@ -295,6 +392,16 @@ export function openVendaModal(venda = null, isCopy = false) {
   const pagamentoSelect = backdrop.querySelector('select[name="pagamento"]');
   const fieldTaxaCartao = backdrop.querySelector('#field-taxa-cartao');
   const taxaCartaoInput = backdrop.querySelector('#venda-taxa-cartao');
+  const statusSelect = backdrop.querySelector('#venda-status-select');
+  const dataEntregaInput = backdrop.querySelector('#venda-data-entrega');
+  const itensListEl = backdrop.querySelector('#venda-itens-list');
+
+  // Se mudar para Entregue e data de entrega estiver vazia, preenche com hoje
+  statusSelect.addEventListener('change', () => {
+    if (statusSelect.value === 'entregue' && !dataEntregaInput.value) {
+      dataEntregaInput.value = hoje;
+    }
+  });
 
   pagamentoSelect.addEventListener('change', () => {
     const isCartao = pagamentoSelect.value === 'Cartão';
@@ -302,37 +409,57 @@ export function openVendaModal(venda = null, isCopy = false) {
     if (!isCartao) taxaCartaoInput.value = '0';
     updateSummary();
   });
-  const itensListEl = backdrop.querySelector('#venda-itens-list');
 
-  // Autocomplete de clientes (preenche o canal automaticamente ao escolher)
   attachAutocomplete(
     clienteInput,
-    () => db.clientes.map((c) => ({ label: c.nome, sub: `${c.canal || 'Direto'} • ${c.telefone || ''}`, canal: c.canal })),
+    () =>
+      db.clientes.map((c) => ({
+        label: c.apelido ? `${c.nome} (${c.apelido})` : c.nome,
+        sub: `${c.canal || 'Direto'} • ${c.telefone || ''}`,
+        canal: c.canal,
+      })),
     (chosen) => { if (chosen.canal) canalSelect.value = chosen.canal; }
   );
 
   function calcTotals() {
-  const bruto = itens.reduce((acc, it) => acc + (Number(it.qtd) || 0) * (Number(it.precoUnit) || 0), 0);
-  const descVal = parseMoney(descontoInput.value);
-  const desconto = descontoTipo === '%' ? (bruto * descVal) / 100 : descVal;
-  const baseAposDesc = Math.max(0, bruto - desconto);
-  const taxaVal = parseMoney(taxaInput.value);
-  const taxa = taxaTipo === '%' ? (baseAposDesc * taxaVal) / 100 : taxaVal;
-  const isCartao = pagamentoSelect.value === 'Cartão';
-  const taxaCartaoVal = isCartao ? parseMoney(taxaCartaoInput.value) : 0;
-  const taxaCartao = isCartao
-    ? (taxaCartaoTipo === '%' ? (baseAposDesc * taxaCartaoVal) / 100 : taxaCartaoVal)
-    : 0;
-  const liquido = Math.max(0, baseAposDesc - taxa - taxaCartao);
-  return { bruto, desconto, descontoValor: descVal, taxa, taxaValor: taxaVal, taxaCartao, taxaCartaoValor: taxaCartaoVal, liquido };
-}
+    const bruto = itens.reduce((acc, it) => acc + (Number(it.qtd) || 0) * (Number(it.precoUnit) || 0), 0);
+    const custoTotal = itens.reduce((acc, it) => acc + (Number(it.qtd) || 0) * (Number(it.custoUnit) || 0), 0);
+    const descVal = parseMoney(descontoInput.value);
+    const desconto = descontoTipo === '%' ? (bruto * descVal) / 100 : descVal;
+    const baseAposDesc = Math.max(0, bruto - desconto);
+    const taxaVal = parseMoney(taxaInput.value);
+    const taxa = taxaTipo === '%' ? (baseAposDesc * taxaVal) / 100 : taxaVal;
+    const isCartao = pagamentoSelect.value === 'Cartão';
+    const taxaCartaoVal = isCartao ? parseMoney(taxaCartaoInput.value) : 0;
+    const taxaCartao = isCartao
+      ? (taxaCartaoTipo === '%' ? (baseAposDesc * taxaCartaoVal) / 100 : taxaCartaoVal)
+      : 0;
+    const liquido = Math.max(0, baseAposDesc - taxa - taxaCartao);
+    const lucroEstimado = liquido - custoTotal;
+    return {
+      bruto,
+      custoTotal,
+      lucroEstimado,
+      desconto,
+      descontoValor: descVal,
+      taxa,
+      taxaValor: taxaVal,
+      taxaCartao,
+      taxaCartaoValor: taxaCartaoVal,
+      liquido,
+    };
+  }
 
-function updateSummary() {
-  const t = calcTotals();
-  backdrop.querySelector('#sum-bruto').textContent = formatBRL(t.bruto);
-  backdrop.querySelector('#sum-deducoes').textContent = formatBRL(t.desconto + t.taxa + t.taxaCartao);
-  backdrop.querySelector('#sum-liquido').textContent = formatBRL(t.liquido);
-}
+  function updateSummary() {
+    const t = calcTotals();
+    backdrop.querySelector('#sum-bruto').textContent = formatBRL(t.bruto);
+    backdrop.querySelector('#sum-deducoes').textContent = formatBRL(t.desconto + t.taxa + t.taxaCartao);
+    backdrop.querySelector('#sum-liquido').textContent = formatBRL(t.liquido);
+    const lucroEl = backdrop.querySelector('#sum-lucro');
+    if (lucroEl) {
+      lucroEl.textContent = t.custoTotal > 0 ? `Custo: ${formatBRL(t.custoTotal)} • Lucro: ${formatBRL(t.lucroEstimado)}` : '';
+    }
+  }
 
   function setupToggle(toggleId, inputEl, getType, setType) {
     const wrap = backdrop.querySelector(toggleId);
@@ -366,22 +493,28 @@ function updateSummary() {
 
   function renderItens() {
     itensListEl.innerHTML = itens
-      .map(
-        (it, idx) => `
-      <div class="order-item-row" data-idx="${idx}">
-        <select class="item-prod">
-          ${db.produtos
-            .map((p) => `<option value="${p.id}" ${p.id === it.produtoId ? 'selected' : ''}>${p.nome}</option>`)
-            .join('')}
-        </select>
-        <input class="item-qtd" type="number" min="1" value="${it.qtd}" placeholder="Qtd" />
-        <input class="item-preco" type="text" value="${it.precoUnit}" placeholder="R$ 0,00" />
-        <button type="button" class="icon-btn btn-danger-ghost item-remove" title="Remover">
-          <span class="material-symbols-rounded">close</span>
-        </button>
-      </div>
-    `
-      )
+      .map((it, idx) => {
+        const existsInCatalog = db.produtos.some((p) => p.id === it.produtoId);
+        return `
+          <div class="order-item-row" data-idx="${idx}">
+            <select class="item-prod">
+              ${
+                !existsInCatalog && it.produtoId
+                  ? `<option value="${esc(it.produtoId)}" selected>${esc(it.produtoNome || 'Produto arquivado')} (antigo)</option>`
+                  : ''
+              }
+              ${db.produtos
+                .map((p) => `<option value="${esc(p.id)}" ${p.id === it.produtoId ? 'selected' : ''}>${esc(p.nome)}</option>`)
+                .join('')}
+            </select>
+            <input class="item-qtd" type="number" min="1" value="${it.qtd}" placeholder="Qtd" />
+            <input class="item-preco" type="text" value="${it.precoUnit}" placeholder="R$ 0,00" />
+            <button type="button" class="icon-btn btn-danger-ghost item-remove" title="Remover">
+              <span class="material-symbols-rounded">close</span>
+            </button>
+          </div>
+        `;
+      })
       .join('');
 
     itensListEl.querySelectorAll('.order-item-row').forEach((row) => {
@@ -390,7 +523,12 @@ function updateSummary() {
         const prod = db.produtos.find((p) => p.id === e.target.value);
         itens[idx].produtoId = e.target.value;
         if (prod) {
-          itens[idx].precoUnit = canalSelect.value === 'Direto' ? prod.precoDireto : prod.precoApp || prod.precoDireto;
+          itens[idx].produtoNome = prod.nome;
+          itens[idx].custoUnit = Number(prod.custo) || 0;
+          itens[idx].precoUnit =
+            canalSelect.value === 'Direto'
+              ? Number(prod.precoDireto) || 0
+              : Number(prod.precoApp || prod.precoDireto) || 0;
         }
         renderItens();
       });
@@ -413,12 +551,7 @@ function updateSummary() {
   }
 
   backdrop.querySelector('#btn-add-item').addEventListener('click', () => {
-    const first = db.produtos[0];
-    itens.push({
-      produtoId: first?.id || '',
-      qtd: 1,
-      precoUnit: canalSelect.value === 'Direto' ? first?.precoDireto || 0 : first?.precoApp || first?.precoDireto || 0,
-    });
+    itens.push(buildItemFromProd(db.produtos[0], canalSelect.value));
     renderItens();
   });
 
@@ -429,24 +562,36 @@ function updateSummary() {
     const raw = Object.fromEntries(new FormData(e.target));
     const t = calcTotals();
 
+    const isPago = raw.statusPagamento === 'pago';
+    const dataPagamento = isPago
+      ? (venda && !isCopy && venda.dataPagamento ? venda.dataPagamento : (raw.dataPrevisaoPagamento || raw.data || hoje))
+      : '';
+
     const payload = {
       clienteNome: raw.clienteNome.trim(),
       data: raw.data,
+      dataPrevisaoEntrega: raw.dataPrevisaoEntrega || raw.data,
+      dataEntrega: raw.dataEntrega || '',
+      dataPrevisaoPagamento: raw.dataPrevisaoPagamento || raw.dataPrevisaoEntrega || raw.data,
+      dataPagamento,
       canal: raw.canal,
       pagamento: raw.pagamento,
       status: raw.status,
+      statusPagamento: raw.statusPagamento,
       descontoTipo,
       descontoValor: t.descontoValor,
       desconto: t.desconto,
       taxaTipo,
       taxaValor: t.taxaValor,
       taxa: t.taxa,
-      bruto: t.bruto,
-      liquido: t.liquido,
-      itens: structuredClone(itens),
       taxaCartaoTipo,
       taxaCartaoValor: t.taxaCartaoValor,
-      taxaCartao: t.taxaCartao
+      taxaCartao: t.taxaCartao,
+      bruto: t.bruto,
+      liquido: t.liquido,
+      custoTotal: t.custoTotal,
+      lucroEstimado: t.lucroEstimado,
+      itens: structuredClone(itens),
     };
 
     if (venda && !isCopy) {

@@ -105,3 +105,67 @@ export function attachAutocomplete(input, getItems, onSelect) {
   input.addEventListener('input', () => render(input.value));
   input.addEventListener('blur', () => setTimeout(() => list.classList.remove('open'), 150));
 }
+
+/* ==========================================================================
+   FORMATAR CEP: 00000-000
+   ========================================================================== */
+export function formatCEP(value = '') {
+  const digits = String(value).replace(/\D/g, '').slice(0, 8);
+  if (digits.length <= 5) return digits;
+  return `${digits.slice(0, 5)}-${digits.slice(5)}`;
+}
+
+// Busca automática de endereço via ViaCEP ao completar os 8 dígitos
+export function attachCepLookup(cepInput, fields = {}, statusEl = null) {
+  if (!cepInput) return;
+  let lastSearched = '';
+
+  const setStatus = (text = '', isError = false) => {
+    if (!statusEl) return;
+    statusEl.textContent = text;
+    statusEl.style.color = isError ? 'var(--negative)' : 'var(--accent)';
+  };
+
+  async function lookup() {
+    const digits = cepInput.value.replace(/\D/g, '');
+    if (digits.length !== 8 || digits === lastSearched) return;
+    lastSearched = digits;
+    setStatus('Buscando CEP...');
+
+    try {
+      const res = await fetch(`https://viacep.com.br/ws/${digits}/json/`);
+      const data = await res.json();
+      if (data.erro) {
+        setStatus('CEP não encontrado.', true);
+        return;
+      }
+
+      if (fields.logradouro && data.logradouro) fields.logradouro.value = data.logradouro;
+      if (fields.bairro && data.bairro) fields.bairro.value = data.bairro;
+      if (fields.cidade && data.localidade) fields.cidade.value = data.localidade;
+      if (fields.uf && data.uf) fields.uf.value = data.uf;
+      if (fields.complemento && data.complemento && !fields.complemento.value) {
+        fields.complemento.value = data.complemento;
+      }
+
+      setStatus('Endereço preenchido!');
+      // Já joga o cursor direto pro campo Número
+      fields.numero?.focus();
+    } catch {
+      setStatus('Erro ao consultar CEP.', true);
+    }
+  }
+
+  cepInput.value = formatCEP(cepInput.value);
+
+  cepInput.addEventListener('input', () => {
+    cepInput.value = formatCEP(cepInput.value);
+    if (cepInput.value.replace(/\D/g, '').length === 8) {
+      lookup();
+    } else {
+      setStatus('');
+    }
+  });
+
+  cepInput.addEventListener('blur', lookup);
+}

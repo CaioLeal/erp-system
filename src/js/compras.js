@@ -1,11 +1,34 @@
 /* ==========================================================================
-   PEDIDOS DE COMPRA — INSUMOS, ALHO, POTES E FORNECEDORES
+   PEDIDOS DE COMPRA — PREVISÃO DE ENTREGA/PAGAMENTO E INTEGRAÇÃO FINANCEIRA
    ========================================================================== */
 
-import { db, saveState, uid, formatBRL } from './store.js';
+import { db, saveState, uid, formatBRL, getCategorias, addCategoriaOuSub } from './store.js';
 import { attachAutocomplete, attachMoneyMask, parseMoney } from './masks.js';
+import { esc } from './security.js';
 
 let searchTerm = '';
+let filterPay = 'todos';
+
+const COMPRA_STATUS_MAP = {
+  recebido: { label: 'Recebido', cls: 'status-entregue' },
+  pendente: { label: 'Aguardando', cls: 'status-aberto' },
+  cancelado: { label: 'Cancelado', cls: 'status-cancelado' },
+};
+
+const COMPRA_PAY_MAP = {
+  pendente: { label: 'A pagar', cls: 'pay-pendente' },
+  pago: { label: 'Pago', cls: 'pay-pago' },
+};
+
+function getCompraPayStatus(c) {
+  if (c.statusPagamento) return c.statusPagamento;
+  return c.status === 'pendente' ? 'pendente' : 'pago';
+}
+
+function formatDateBR(iso) {
+  if (!iso) return '—';
+  return iso.split('-').reverse().join('/');
+}
 
 export function initCompras() {
   renderCompras();
@@ -17,18 +40,20 @@ export function renderCompras() {
 
   const filtradas = db.compras.filter((c) => {
     const q = searchTerm.toLowerCase();
-    return (
+    const matchText =
       (c.fornecedorNome || '').toLowerCase().includes(q) ||
       (c.descricao || '').toLowerCase().includes(q) ||
-      (c.categoria || '').toLowerCase().includes(q)
-    );
+      (c.categoria || '').toLowerCase().includes(q);
+    const payStatus = getCompraPayStatus(c);
+    const matchPay = filterPay === 'todos' || payStatus === filterPay;
+    return matchText && matchPay;
   });
 
   container.innerHTML = `
     <header class="page-header">
       <div>
         <h1>Pedidos de Compra</h1>
-        <p class="subtitle">Compras de alho, potes, tampas, rótulos e insumos com fornecedores.</p>
+        <p class="subtitle">Compras de insumos, previsões de entrega e lançamentos em A Pagar.</p>
       </div>
       <button class="btn-primary" id="btn-nova-compra">+ Novo pedido de compra</button>
     </header>
@@ -36,8 +61,14 @@ export function renderCompras() {
     <div class="section-toolbar">
       <div class="search-box">
         <span class="material-symbols-rounded">search</span>
-        <input type="text" id="search-compras" placeholder="Buscar por fornecedor, item ou categoria..." value="${searchTerm}" />
+        <input type="text" id="search-compras" placeholder="Buscar por fornecedor, item ou categoria..." value="${esc(searchTerm)}" />
       </div>
+      <select class="filter-select" id="filter-compra-pay">
+        <option value="todos">Todos pagamentos</option>
+        ${Object.entries(COMPRA_PAY_MAP)
+          .map(([k, v]) => `<option value="${k}" ${filterPay === k ? 'selected' : ''}>${v.label}</option>`)
+          .join('')}
+      </select>
     </div>
 
     ${
@@ -48,36 +79,46 @@ export function renderCompras() {
         <table class="erp-table">
           <thead>
             <tr>
-              <th>Data</th>
+              <th>Datas</th>
               <th>Fornecedor / Itens</th>
               <th>Categoria</th>
               <th>Total</th>
-              <th>Status</th>
+              <th>Entrega / Financeiro</th>
               <th style="text-align:right">Ações</th>
             </tr>
           </thead>
           <tbody>
             ${filtradas
               .map((c) => {
-                const dataFmt = c.data ? c.data.split('-').reverse().join('/') : '—';
-                const cls = c.status === 'recebido' ? 'status-entregue' : 'status-aberto';
-                const label = c.status === 'recebido' ? 'Recebido' : 'Pendente';
+                const st = COMPRA_STATUS_MAP[c.status] || COMPRA_STATUS_MAP.recebido;
+                const payKey = getCompraPayStatus(c);
+                const pay = COMPRA_PAY_MAP[payKey] || COMPRA_PAY_MAP.pago;
+                const prevEnt = c.dataPrevisaoEntrega || c.dataEntrega;
+                const showPrev = prevEnt && prevEnt !== c.data;
                 return `
                   <tr>
-                    <td>${dataFmt}</td>
                     <td>
-                      <div class="cell-main">${c.fornecedorNome}</div>
-                      <div class="cell-sub">${c.descricao || '—'}</div>
+                      <div class="cell-main">${formatDateBR(c.data)}</div>
+                      ${showPrev ? `<div class="cell-sub delivery-date-tag">${c.dataEntrega ? 'Recebido' : 'Prev. Ent'}: ${formatDateBR(c.dataEntrega || prevEnt)}</div>` : ''}
                     </td>
-                    <td><span class="badge">${c.categoria}</span></td>
+                    <td>
+                      <div class="cell-main">${esc(c.fornecedorNome)}</div>
+                      <div class="cell-sub">${esc(c.descricao || '—')}</div>
+                    </td>
+                    <td><span class="badge">${esc(c.categoria)}</span></td>
                     <td><strong class="text-negative">${formatBRL(c.total)}</strong></td>
-                    <td><span class="status-badge ${cls}">${label}</span></td>
+                    <td>
+                      <div class="status-stack">
+                        <span class="status-badge ${st.cls}">${st.label}</span>
+                        ${c.status !== 'cancelado' ? `<span class="pay-badge ${pay.cls}">${pay.label}</span>` : ''}
+                      </div>
+                    </td>
                     <td>
                       <div class="row-actions">
-                        <button class="icon-btn" data-edit-compra="${c.id}" title="Editar">
+                        <button class="icon-btn" data-edit-compra="${esc(c.id)}" title="Editar">
                           <span class="material-symbols-rounded">edit</span>
                         </button>
-                        <button class="icon-btn btn-danger-ghost" data-del-compra="${c.id}" title="Excluir">
+                        <button class="icon-btn btn-danger-ghost" data-del-compra="${esc(c.id)}" title="Excluir">
                           <span class="material-symbols-rounded">delete</span>
                         </button>
                       </div>
@@ -104,6 +145,11 @@ export function renderCompras() {
     el?.setSelectionRange(el.value.length, el.value.length);
   });
 
+  container.querySelector('#filter-compra-pay')?.addEventListener('change', (e) => {
+    filterPay = e.target.value;
+    renderCompras();
+  });
+
   container.querySelectorAll('[data-edit-compra]').forEach((btn) => {
     btn.addEventListener('click', () => {
       const compra = db.compras.find((c) => c.id === btn.dataset.editCompra);
@@ -124,11 +170,18 @@ export function renderCompras() {
 function openCompraModal(compra = null) {
   const hoje = new Date().toISOString().slice(0, 10);
   let descontoTipo = compra?.descontoTipo || 'R$';
+  const statusInicial = compra?.status || 'pendente';
+  const payInicial = compra ? getCompraPayStatus(compra) : 'pendente';
+
+  const dataCompraIni = compra?.data || hoje;
+  const dataPrevEntIni = compra ? (compra.dataPrevisaoEntrega || compra.dataEntrega || compra.data || hoje) : hoje;
+  const dataEntIni = compra?.dataEntrega || '';
+  const dataPrevPagIni = compra ? (compra.dataPrevisaoPagamento || compra.dataPrevisaoEntrega || compra.data || hoje) : hoje;
 
   const backdrop = document.createElement('div');
   backdrop.className = 'modal-backdrop';
   backdrop.innerHTML = `
-    <div class="modal-card">
+    <div class="modal-card modal-lg">
       <div class="modal-header">
         <h2>${compra ? 'Editar pedido de compra' : 'Novo pedido de compra'}</h2>
         <button class="icon-btn" id="close-modal"><span class="material-symbols-rounded">close</span></button>
@@ -137,23 +190,49 @@ function openCompraModal(compra = null) {
         <div class="form-grid">
           <div class="form-field full">
             <label>Fornecedor *</label>
-            <input name="fornecedorNome" id="compra-forn-input" autocomplete="off" required value="${compra?.fornecedorNome || ''}" placeholder="Digite para buscar fornecedor..." />
+            <input name="fornecedorNome" id="compra-forn-input" autocomplete="off" required value="${esc(compra?.fornecedorNome || '')}" placeholder="Digite nome ou nome fantasia..." />
+          </div>
+          <div class="form-field">
+            <label>Data da compra *</label>
+            <input name="data" type="date" value="${dataCompraIni}" required />
+          </div>
+          <div class="form-field">
+            <label>Previsão de entrega</label>
+            <input name="dataPrevisaoEntrega" type="date" value="${dataPrevEntIni}" />
+          </div>
+          <div class="form-field">
+            <label>Data de entrega efetiva (opcional)</label>
+            <input name="dataEntrega" id="compra-data-entrega" type="date" value="${dataEntIni}" />
+          </div>
+          <div class="form-field">
+            <label>Previsão de pagamento</label>
+            <input name="dataPrevisaoPagamento" type="date" value="${dataPrevPagIni}" />
           </div>
           <div class="form-field">
             <label>Categoria</label>
-            <select name="categoria" id="compra-categoria">
-              ${['Matéria-prima (Alho)', 'Potes & Embalagens', 'Rótulos & Adesivos', 'Óleo / Temperos', 'Outros']
-                .map((opt) => `<option value="${opt}" ${compra?.categoria === opt ? 'selected' : ''}>${opt}</option>`)
+            <div class="cat-select-row">
+              <select name="categoria" id="compra-categoria"></select>
+              <button type="button" class="btn-mini-add" id="btn-compra-add-cat" title="Criar categoria">+ Nova</button>
+            </div>
+          </div>
+          <div class="form-field">
+            <label>Descrição dos itens *</label>
+            <input name="descricao" required value="${esc(compra?.descricao || '')}" placeholder="Ex: 10kg alho + 50 potes" />
+          </div>
+          <div class="form-field">
+            <label>Status da entrega</label>
+            <select name="status" id="compra-status-select">
+              ${Object.entries(COMPRA_STATUS_MAP)
+                .map(([k, v]) => `<option value="${k}" ${statusInicial === k ? 'selected' : ''}>${v.label}</option>`)
                 .join('')}
             </select>
           </div>
           <div class="form-field">
-            <label>Data da compra</label>
-            <input name="data" type="date" value="${compra?.data || hoje}" required />
-          </div>
-          <div class="form-field full">
-            <label>Descrição dos itens *</label>
-            <input name="descricao" required value="${compra?.descricao || ''}" placeholder="Ex: 10kg alho descascado + 50 potes 240ml" />
+            <label>Pagamento (vai p/ A Pagar se pendente)</label>
+            <select name="statusPagamento">
+              <option value="pendente" ${payInicial === 'pendente' ? 'selected' : ''}>A pagar (lançar em Contas)</option>
+              <option value="pago" ${payInicial === 'pago' ? 'selected' : ''}>Já pago (entra no Balanço)</option>
+            </select>
           </div>
           <div class="form-field">
             <label>Valor bruto</label>
@@ -168,13 +247,6 @@ function openCompraModal(compra = null) {
                 <button type="button" data-unit="%" class="${descontoTipo === '%' ? 'active' : ''}">%</button>
               </div>
             </div>
-          </div>
-          <div class="form-field full">
-            <label>Status</label>
-            <select name="status">
-              <option value="recebido" ${(compra?.status || 'recebido') === 'recebido' ? 'selected' : ''}>Recebido / Pago</option>
-              <option value="pendente" ${compra?.status === 'pendente' ? 'selected' : ''}>Pendente</option>
-            </select>
           </div>
         </div>
 
@@ -201,10 +273,41 @@ function openCompraModal(compra = null) {
   const catSelect = backdrop.querySelector('#compra-categoria');
   const brutoInput = backdrop.querySelector('#compra-bruto');
   const descInput = backdrop.querySelector('#compra-desconto');
+  const statusSelect = backdrop.querySelector('#compra-status-select');
+  const dataEntregaInput = backdrop.querySelector('#compra-data-entrega');
+
+  statusSelect.addEventListener('change', () => {
+    if (statusSelect.value === 'recebido' && !dataEntregaInput.value) {
+      dataEntregaInput.value = hoje;
+    }
+  });
+
+  function populateCats(selected = '') {
+    const cats = getCategorias();
+    catSelect.innerHTML = cats
+      .map((c) => `<option value="${esc(c.nome)}" ${c.nome === selected ? 'selected' : ''}>${esc(c.nome)}</option>`)
+      .join('');
+    if (selected && !cats.some((c) => c.nome === selected)) {
+      catSelect.innerHTML += `<option value="${esc(selected)}" selected>${esc(selected)}</option>`;
+    }
+  }
+  populateCats(compra?.categoria || getCategorias()[0]?.nome || '');
+
+  backdrop.querySelector('#btn-compra-add-cat')?.addEventListener('click', () => {
+    const nova = prompt('Nome da nova categoria:');
+    if (!nova || !nova.trim()) return;
+    addCategoriaOuSub(nova);
+    populateCats(nova.trim());
+  });
 
   attachAutocomplete(
     fornInput,
-    () => db.fornecedores.map((f) => ({ label: f.nome, sub: f.categoria, categoria: f.categoria })),
+    () =>
+      db.fornecedores.map((f) => ({
+        label: f.apelido ? `${f.nome} (${f.apelido})` : f.nome,
+        sub: f.categoria,
+        categoria: f.categoria,
+      })),
     (chosen) => { if (chosen.categoria) catSelect.value = chosen.categoria; }
   );
 
@@ -249,12 +352,22 @@ function openCompraModal(compra = null) {
     const raw = Object.fromEntries(new FormData(e.target));
     const t = calc();
 
+    const isPago = raw.statusPagamento === 'pago';
+    const dataPagamento = isPago
+      ? (compra?.dataPagamento || raw.dataPrevisaoPagamento || raw.data || hoje)
+      : '';
+
     const payload = {
       fornecedorNome: raw.fornecedorNome.trim(),
       categoria: raw.categoria,
       data: raw.data,
+      dataPrevisaoEntrega: raw.dataPrevisaoEntrega || raw.data,
+      dataEntrega: raw.dataEntrega || '',
+      dataPrevisaoPagamento: raw.dataPrevisaoPagamento || raw.data,
+      dataPagamento,
       descricao: raw.descricao.trim(),
       status: raw.status,
+      statusPagamento: raw.statusPagamento,
       descontoTipo,
       descontoValor: t.descontoValor,
       desconto: t.desconto,
