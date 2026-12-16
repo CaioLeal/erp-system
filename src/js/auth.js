@@ -1,47 +1,138 @@
 /* ==========================================================================
-   AUTH — LOGIN SPLIT-SCREEN, ANTI-FLASH, ANTI-FORÇA BRUTA E SESSÃO 2H
+   AUTH — LOGIN SPLIT-SCREEN, ANTI-FLASH, INATIVIDADE (20 MIN) E ALERTAS
    ========================================================================== */
 
 import { onAuthStateChanged, signInWithEmailAndPassword, signOut } from 'firebase/auth';
 import { auth } from './firebase.js';
 import { loadFromCloud, clearSession } from './store.js';
 
-const SESSION_KEY = 'alho_nobre_session_start';
-const SESSION_LIMIT_MS = 2 * 60 * 60 * 1000; // 2 horas
+const ACTIVITY_KEY = 'alho_nobre_last_activity';
+const INACTIVITY_LIMIT_MS = 20 * 60 * 1000; // 20 minutos sem atividade
+const WARN_10_MS = 10 * 60 * 1000;          // Aviso faltando 10 min
+const WARN_5_MS = 5 * 60 * 1000;            // Aviso faltando 5 min
+
+const ACTIVITY_EVENTS = ['mousedown', 'keydown', 'touchstart', 'wheel', 'click'];
 
 let sessionTimer = null;
+let activityBound = false;
+let lastWriteTs = 0;
+let warned10 = false;
+let warned5 = false;
+let toastEl = null;
+
 let failedAttempts = 0;
 let lockUntil = 0;
 
-export async function doLogout(expired = false) {
-  localStorage.removeItem(SESSION_KEY);
+function hideSessionToast() {
+  if (!toastEl) return;
+  const current = toastEl;
+  toastEl = null;
+  current.classList.add('hiding');
+  setTimeout(() => current.remove(), 220);
+}
+
+function showSessionToast(minutesLeft, isUrgent = false) {
+  hideSessionToast();
+
+  const el = document.createElement('div');
+  el.className = `session-toast ${isUrgent ? 'urgent' : ''}`;
+  el.setAttribute('role', 'status');
+  el.innerHTML = `
+    <div class="session-toast-icon">
+      <span class="material-symbols-rounded">${isUrgent ? 'warning' : 'schedule'}</span>
+    </div>
+    <div class="session-toast-body">
+      <strong>${isUrgent ? 'Logout em 5 minutos' : 'Aviso de inatividade'}</strong>
+      <p>Sua sessão será encerrada em <b>${minutesLeft} minutos</b> se não houver atividade.</p>
+      <button type="button" class="session-toast-btn" id="btn-keep-session">Continuar conectado</button>
+    </div>
+    <button type="button" class="session-toast-close" id="btn-close-toast" aria-label="Fechar aviso">
+      <span class="material-symbols-rounded">close</span>
+    </button>
+  `;
+
+  document.body.appendChild(el);
+  toastEl = el;
+
+  el.querySelector('#btn-keep-session')?.addEventListener('click', () => {
+    recordActivity(true);
+  });
+
+  el.querySelector('#btn-close-toast')?.addEventListener('click', hideSessionToast);
+}
+
+function recordActivity(force = false) {
+  const now = Date.now();
+  // Evita gravar no localStorage a cada milissegundo, exceto quando forçado ou há alerta aberto
+  if (!force && !toastEl && now - lastWriteTs < 2000) return;
+
+  lastWriteTs = now;
+  localStorage.setItem(ACTIVITY_KEY, String(now));
+  warned10 = false;
+  warned5 = false;
+  if (toastEl) hideSessionToast();
+}
+
+function onUserActivity() {
+  recordActivity(false);
+}
+
+function stopSessionWatcher() {
   if (sessionTimer) {
     clearInterval(sessionTimer);
     sessionTimer = null;
   }
+  if (activityBound) {
+    ACTIVITY_EVENTS.forEach((evt) => window.removeEventListener(evt, onUserActivity, { passive: true }));
+    activityBound = false;
+  }
+  hideSessionToast();
+}
+
+function startSessionWatcher() {
+  if (!localStorage.getItem(ACTIVITY_KEY)) {
+    localStorage.setItem(ACTIVITY_KEY, String(Date.now()));
+  }
+
+  if (!activityBound) {
+    ACTIVITY_EVENTS.forEach((evt) => window.addEventListener(evt, onUserActivity, { passive: true }));
+    activityBound = true;
+  }
+
+  const checkInactivity = () => {
+    const last = Number(localStorage.getItem(ACTIVITY_KEY) || Date.now());
+    const elapsed = Date.now() - last;
+    const remaining = INACTIVITY_LIMIT_MS - elapsed;
+
+    if (remaining <= 0) {
+      doLogout(true);
+      return;
+    }
+
+    if (remaining <= WARN_5_MS && !warned5) {
+      warned5 = true;
+      warned10 = true;
+      showSessionToast(5, true);
+    } else if (remaining <= WARN_10_MS && remaining > WARN_5_MS && !warned10) {
+      warned10 = true;
+      showSessionToast(10, false);
+    }
+  };
+
+  checkInactivity();
+  if (sessionTimer) clearInterval(sessionTimer);
+  sessionTimer = setInterval(checkInactivity, 5000); // verifica a cada 5s
+}
+
+export async function doLogout(expired = false) {
+  localStorage.removeItem(ACTIVITY_KEY);
+  stopSessionWatcher();
   clearSession();
   document.body.classList.add('auth-locked');
   await signOut(auth);
   if (expired) {
-    alert('Sua sessão expirou após 2 horas. Faça login novamente.');
+    alert('Sua sessão foi encerrada após 20 minutos sem atividade. Faça login novamente.');
   }
-}
-
-function startSessionWatcher() {
-  if (!localStorage.getItem(SESSION_KEY)) {
-    localStorage.setItem(SESSION_KEY, String(Date.now()));
-  }
-
-  const checkExpired = () => {
-    const start = Number(localStorage.getItem(SESSION_KEY) || 0);
-    if (start && Date.now() - start >= SESSION_LIMIT_MS) {
-      doLogout(true);
-    }
-  };
-
-  checkExpired();
-  if (sessionTimer) clearInterval(sessionTimer);
-  sessionTimer = setInterval(checkExpired, 60 * 1000);
 }
 
 export function initAuth(onReady) {
@@ -110,7 +201,7 @@ export function initAuth(onReady) {
 
           <div class="auth-footer-note">
             <span>Leal ERP • Acesso seguro</span>
-            <span>Sessão protegida (2h)</span>
+            <span>Auto-logout: 20 min inativo</span>
           </div>
         </div>
 
@@ -150,7 +241,6 @@ export function initAuth(onReady) {
 
     document.body.appendChild(overlay);
 
-    // Mostrar / ocultar senha
     const passInput = overlay.querySelector('#login-password');
     const toggleBtn = overlay.querySelector('#btn-toggle-pass');
     toggleBtn?.addEventListener('click', () => {
@@ -159,7 +249,6 @@ export function initAuth(onReady) {
       toggleBtn.querySelector('.material-symbols-rounded').textContent = showing ? 'visibility_off' : 'visibility';
     });
 
-    // Submit de login
     overlay.querySelector('#form-login').addEventListener('submit', async (e) => {
       e.preventDefault();
       const errEl = overlay.querySelector('#auth-error');
@@ -178,7 +267,7 @@ export function initAuth(onReady) {
       submitBtn.textContent = 'Entrando...';
 
       try {
-        localStorage.setItem(SESSION_KEY, String(Date.now()));
+        localStorage.setItem(ACTIVITY_KEY, String(Date.now()));
         await signInWithEmailAndPassword(auth, email.trim(), password);
         failedAttempts = 0;
         lockUntil = 0;
@@ -203,18 +292,20 @@ export function initAuth(onReady) {
 
     if (!user) {
       document.body.classList.add('auth-locked');
+      stopSessionWatcher();
       clearSession();
       showLogin();
       return;
     }
 
-    // Verifica se a sessão já passou das 2h antes de liberar a tela
-    const start = Number(localStorage.getItem(SESSION_KEY) || 0);
-    if (start && Date.now() - start >= SESSION_LIMIT_MS) {
+    // Se já passou de 20 min desde a última atividade (ex: fechou a aba e voltou depois)
+    const last = Number(localStorage.getItem(ACTIVITY_KEY) || 0);
+    if (last && Date.now() - last >= INACTIVITY_LIMIT_MS) {
       await doLogout(true);
       return;
     }
 
+    recordActivity(true);
     startSessionWatcher();
     document.body.classList.remove('auth-locked');
 

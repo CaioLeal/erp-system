@@ -1,8 +1,7 @@
 /* ==========================================================================
-   AUTH — TELA DE LOGIN SPLIT-SCREEN LEAL ERP + ANTI-FLASH
+   AUTH — TELA DE LOGIN SPLIT-SCREEN (#01FF5F + BRANCO + CARBONO)
    ========================================================================== */
 
-/* Impede que o dashboard pisque antes do Firebase confirmar o login */
 body.auth-pending .app-shell,
 body.auth-pending .mobile-topbar,
 body.auth-locked .app-shell,
@@ -14,32 +13,31 @@ body.auth-locked .mobile-topbar {
   position: fixed;
   inset: 0;
   z-index: 100;
-  background-color: #e9eef7;
+  background-color: #ffffff;
   background-image:
-    radial-gradient(circle at 15% 20%, rgba(79, 70, 229, .14) 0%, transparent 45%),
-    radial-gradient(circle at 85% 80%, rgba(14, 165, 233, .14) 0%, transparent 45%);
+    radial-gradient(circle at 14% 18%, rgba(1, 255, 95, 0.12) 0%, transparent 40%),
+    radial-gradient(circle at 86% 82%, rgba(1, 255, 95, 0.09) 0%, transparent 42%);
   display: flex;
   align-items: center;
   justify-content: center;
   padding: 24px;
   overflow-y: auto;
-  animation: fadeIn .25s ease;
+  animation: fadeIn 0.25s ease;
 }
 
-/* Container principal dividido (estilo Crextio) */
 .auth-shell {
   width: 100%;
   max-width: 1020px;
   min-height: 620px;
-  background: linear-gradient(145deg, #ffffff 0%, #f5f7ff 55%, #eef2ff 100%);
-  border: 1px solid rgba(255, 255, 255, .95);
+  background: #ffffff;
+  border: 1px solid var(--border-subtle);
   border-radius: 30px;
   padding: 14px;
-  box-shadow: 0 28px 70px -16px rgba(15, 23, 42, .18);
+  box-shadow: 0 30px 80px -20px rgba(10, 12, 11, 0.16);
   display: grid;
   grid-template-columns: 1fr 1.08fr;
   gap: 14px;
-  animation: modalPop .42s var(--ease-spring) both;
+  animation: modalPop 0.48s var(--ease-spring) both;
 }
 
 /* ---------- Coluna Esquerda (Formulário) ---------- */
@@ -58,12 +56,18 @@ body.auth-locked .mobile-topbar {
   padding: 6px 14px 6px 8px;
   border-radius: 999px;
   border: 1px solid var(--border-strong);
-  background: rgba(255, 255, 255, .75);
+  background: #ffffff;
   font-family: var(--font-display);
   font-weight: 800;
   font-size: 13.5px;
   color: var(--text-primary);
-  letter-spacing: -.02em;
+  letter-spacing: -0.02em;
+  transition: transform 0.26s var(--ease-spring), border-color 0.2s ease;
+}
+
+.auth-pill-brand:hover {
+  transform: scale(1.04);
+  border-color: var(--accent);
 }
 
 .auth-pill-dot {
@@ -71,12 +75,13 @@ body.auth-locked .mobile-topbar {
   height: 24px;
   border-radius: 50%;
   background: var(--accent-gradient);
-  color: #ffffff;
+  color: var(--on-accent);
   font-size: 12px;
   font-weight: 800;
   display: inline-flex;
   align-items: center;
   justify-content: center;
+  box-shadow: 0 4px 12px rgba(1, 255, 95, 0.45);
 }
 
 .auth-form-wrap {
@@ -94,7 +99,7 @@ body.auth-locked .mobile-topbar {
   font-family: var(--font-display);
   font-size: 27px;
   font-weight: 800;
-  letter-spacing: -.03em;
+  letter-spacing: -0.03em;
   color: var(--text-primary);
   margin-bottom: 6px;
 }
@@ -122,18 +127,18 @@ body.auth-locked .mobile-topbar {
   padding: 13px 18px;
   border-radius: 999px;
   border: 1.5px solid var(--border-subtle);
-  background: rgba(255, 255, 255, .92);
+  background: var(--bg-card-subtle);
+  color: var(--text-primary);
   font-size: 13.5px;
-  transition: border-color .2s ease, box-shadow .2s ease, background .2s ease;
+  transition: border-color 0.2s ease, box-shadow 0.22s ease, background 0.2s ease, transform 0.2s var(--ease-spring);
 }
 
 .auth-form .form-field input:focus {
   border-color: var(--accent);
   background: #ffffff;
-  box-shadow: 0 0 0 4px rgba(79, 70, 229, .12);
+  box-shadow: 0 0 0 4px var(--accent-ring);
 }
 
-/* Input de senha com botão de olho */
 .password-wrap {
   position: relative;
   display: flex;
@@ -157,12 +162,13 @@ body.auth-locked .mobile-topbar {
   align-items: center;
   justify-content: center;
   cursor: pointer;
-  transition: color .18s ease, background .18s ease;
+  transition: color 0.18s ease, background 0.18s ease, transform 0.22s var(--ease-spring);
 }
 
 .btn-toggle-pass:hover {
-  color: var(--accent);
+  color: var(--text-primary);
   background: var(--accent-soft);
+  transform: scale(1.1);
 }
 
 .btn-toggle-pass .material-symbols-rounded {
@@ -174,7 +180,7 @@ body.auth-locked .mobile-topbar {
   padding: 13px 20px;
   border-radius: 999px;
   font-size: 14px;
-  font-weight: 700;
+  font-weight: 800;
 }
 
 .auth-error {
@@ -190,7 +196,7 @@ body.auth-locked .mobile-topbar {
 
 .auth-error.visible {
   display: block;
-  animation: viewEnter .2s ease;
+  animation: viewEnter 0.22s ease;
 }
 
 .auth-footer-note {
@@ -202,15 +208,15 @@ body.auth-locked .mobile-topbar {
   padding-top: 8px;
 }
 
-/* ---------- Coluna Direita (Painel Visual com Cards Flutuantes) ---------- */
+/* ---------- Coluna Direita (Carbono + Halos #01FF5F) ---------- */
 .auth-right {
   position: relative;
   border-radius: 22px;
   overflow: hidden;
   background:
-    radial-gradient(circle at 80% 18%, rgba(129, 140, 248, .55) 0%, transparent 48%),
-    radial-gradient(circle at 18% 85%, rgba(56, 189, 248, .45) 0%, transparent 50%),
-    linear-gradient(150deg, #312e81 0%, #4338ca 48%, #1e1b4b 100%);
+    radial-gradient(circle at 82% 16%, rgba(1, 255, 95, 0.34) 0%, transparent 46%),
+    radial-gradient(circle at 16% 84%, rgba(1, 255, 95, 0.22) 0%, transparent 48%),
+    linear-gradient(155deg, #0b0f0d 0%, #121815 52%, #070a08 100%);
   padding: 28px;
   display: flex;
   flex-direction: column;
@@ -226,20 +232,20 @@ body.auth-locked .mobile-topbar {
 }
 
 .auth-float-pill {
-  background: rgba(255, 255, 255, .94);
+  background: rgba(255, 255, 255, 0.96);
   color: var(--text-primary);
   padding: 11px 16px;
   border-radius: 16px;
-  box-shadow: 0 14px 30px rgba(15, 23, 42, .22);
+  box-shadow: 0 14px 30px rgba(0, 0, 0, 0.32);
   max-width: 245px;
-  animation: floatSlow 5s ease-in-out infinite;
+  animation: floatSlow 5.2s ease-in-out infinite;
 }
 
 .auth-float-pill strong {
   display: block;
   font-family: var(--font-display);
   font-size: 12.5px;
-  font-weight: 700;
+  font-weight: 800;
 }
 
 .auth-float-pill span {
@@ -248,27 +254,28 @@ body.auth-locked .mobile-topbar {
 }
 
 .auth-float-pill.dark {
-  background: rgba(15, 23, 42, .62);
-  backdrop-filter: blur(12px);
+  background: rgba(255, 255, 255, 0.08);
+  backdrop-filter: blur(14px);
   color: #ffffff;
-  border: 1px solid rgba(255, 255, 255, .16);
+  border: 1px solid rgba(1, 255, 95, 0.28);
   margin-left: 34px;
-  animation-delay: .8s;
+  animation-delay: 1.1s;
 }
 
 .auth-float-pill.dark span {
-  color: rgba(255, 255, 255, .72);
+  color: rgba(255, 255, 255, 0.72);
 }
 
-/* Mini calendário translúcido no centro */
 .auth-glass-calendar {
-  background: rgba(255, 255, 255, .14);
+  background: rgba(255, 255, 255, 0.08);
   backdrop-filter: blur(16px);
   -webkit-backdrop-filter: blur(16px);
-  border: 1px solid rgba(255, 255, 255, .24);
+  border: 1px solid rgba(255, 255, 255, 0.16);
   border-radius: 20px;
   padding: 16px 18px;
   margin: auto 0;
+  animation: floatSlow 6.4s ease-in-out infinite;
+  animation-delay: 0.4s;
 }
 
 .auth-cal-days {
@@ -279,8 +286,8 @@ body.auth-locked .mobile-topbar {
 }
 
 .auth-cal-days span {
-  font-size: 1.5px;
-  color: rgba(255, 255, 255, .75);
+  font-size: 10.5px;
+  color: rgba(255, 255, 255, 0.65);
   font-weight: 600;
 }
 
@@ -293,12 +300,11 @@ body.auth-locked .mobile-topbar {
 }
 
 .auth-cal-days strong.active-day {
-  background: #ffffff;
-  color: var(--accent);
-  box-shadow: 0 4px 12px rgba(0, 0, 0, .18);
+  background: var(--accent);
+  color: var(--on-accent);
+  box-shadow: 0 4px 16px rgba(1, 255, 95, 0.55);
 }
 
-/* Card inferior de resumo */
 .auth-visual-bottom {
   display: flex;
   flex-direction: column;
@@ -306,16 +312,18 @@ body.auth-locked .mobile-topbar {
 }
 
 .auth-float-card {
-  background: rgba(255, 255, 255, .96);
+  background: rgba(255, 255, 255, 0.96);
   color: var(--text-primary);
   border-radius: 18px;
   padding: 14px 18px;
-  box-shadow: 0 18px 36px rgba(15, 23, 42, .26);
+  box-shadow: 0 18px 36px rgba(0, 0, 0, 0.36);
   display: flex;
   align-items: center;
   justify-content: space-between;
   gap: 12px;
   max-width: 290px;
+  animation: floatSlow 5.8s ease-in-out infinite;
+  animation-delay: 0.8s;
 }
 
 .auth-float-card small {
@@ -329,30 +337,30 @@ body.auth-locked .mobile-topbar {
   font-family: var(--font-display);
   font-size: 15px;
   font-weight: 800;
-  color: var(--positive);
+  color: var(--text-primary);
 }
 
 .auth-status-dot {
   width: 10px;
   height: 10px;
   border-radius: 50%;
-  background: var(--positive);
-  box-shadow: 0 0 0 5px rgba(5, 150, 105, .18);
+  background: var(--accent);
+  animation: statusPulse 2.2s ease-in-out infinite;
 }
 
 .auth-tagline {
   font-size: 12.5px;
-  color: rgba(255, 255, 255, .8);
+  color: rgba(255, 255, 255, 0.78);
   line-height: 1.45;
 }
 
 @keyframes floatSlow {
-  0%, 100% { transform: translateY(0); }
-  50% { transform: translateY(-5px); }
+  0%, 100% { transform: translate3d(0, 0, 0); }
+  50% { transform: translate3d(0, -6px, 0); }
 }
 
 /* ==========================================================================
-   RESPONSIVIDADE — MONITORES MENORES, TABLETS E MOBILE
+   RESPONSIVIDADE
    ========================================================================== */
 
 @media (max-width: 1366px) {
@@ -408,5 +416,145 @@ body.auth-locked .mobile-topbar {
     flex-direction: column;
     gap: 4px;
     text-align: center;
+  }
+}
+
+/* ==========================================================================
+   ALERTA FLUTUANTE DE INATIVIDADE (CANTO SUPERIOR DIREITO)
+   ========================================================================== */
+
+@keyframes toastSlideIn {
+  from {
+    opacity: 0;
+    transform: translate3d(26px, -8px, 0) scale(0.94);
+    filter: blur(4px);
+  }
+  to {
+    opacity: 1;
+    transform: translate3d(0, 0, 0) scale(1);
+    filter: blur(0);
+  }
+}
+
+.session-toast {
+  position: fixed;
+  top: 20px;
+  right: 20px;
+  z-index: 150;
+  width: 340px;
+  max-width: calc(100vw - 28px);
+  background: rgba(255, 255, 255, 0.96);
+  backdrop-filter: blur(18px);
+  -webkit-backdrop-filter: blur(18px);
+  border: 1.5px solid rgba(1, 255, 95, 0.55);
+  border-radius: var(--radius-lg);
+  padding: 14px 16px;
+  box-shadow: 0 20px 44px -12px rgba(10, 12, 11, 0.16), 0 8px 24px -10px rgba(1, 255, 95, 0.25);
+  display: flex;
+  align-items: flex-start;
+  gap: 12px;
+  animation: toastSlideIn 0.38s var(--ease-spring) both;
+  transition: opacity 0.22s ease, transform 0.22s ease;
+}
+
+.session-toast.hiding {
+  opacity: 0;
+  transform: translate3d(18px, 0, 0) scale(0.95);
+}
+
+.session-toast-icon {
+  width: 36px;
+  height: 36px;
+  border-radius: 12px;
+  background: var(--accent-soft);
+  color: var(--text-primary);
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  flex-shrink: 0;
+}
+
+.session-toast-icon .material-symbols-rounded {
+  font-size: 20px;
+}
+
+.session-toast-body {
+  flex: 1;
+  min-width: 0;
+}
+
+.session-toast-body strong {
+  display: block;
+  font-family: var(--font-display);
+  font-size: 13.5px;
+  font-weight: 700;
+  color: var(--text-primary);
+  margin-bottom: 2px;
+}
+
+.session-toast-body p {
+  font-size: 12.5px;
+  color: var(--text-secondary);
+  line-height: 1.4;
+}
+
+.session-toast-btn {
+  margin-top: 9px;
+  padding: 6px 13px;
+  border: none;
+  border-radius: 999px;
+  background: var(--accent-gradient);
+  color: var(--on-accent);
+  font-size: 11.5px;
+  font-weight: 800;
+  cursor: pointer;
+  box-shadow: var(--accent-glow);
+  transition: transform 0.22s var(--ease-spring), filter 0.2s ease;
+}
+
+.session-toast-btn:hover {
+  transform: translateY(-1px) scale(1.03);
+}
+
+.session-toast-close {
+  width: 26px;
+  height: 26px;
+  border: none;
+  border-radius: 50%;
+  background: transparent;
+  color: var(--text-muted);
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  cursor: pointer;
+  flex-shrink: 0;
+  transition: background 0.18s ease, color 0.18s ease;
+}
+
+.session-toast-close .material-symbols-rounded {
+  font-size: 16px;
+}
+
+.session-toast-close:hover {
+  background: var(--bg-hover);
+  color: var(--text-primary);
+}
+
+.session-toast.urgent {
+  border-color: rgba(217, 119, 6, 0.45);
+  box-shadow: 0 18px 40px -10px rgba(217, 119, 6, 0.22);
+}
+
+.session-toast.urgent .session-toast-icon {
+  background: var(--warning-bg);
+  color: var(--warning);
+}
+
+@media (max-width: 560px) {
+  .session-toast {
+    top: 12px;
+    right: 12px;
+    left: 12px;
+    width: auto;
   }
 }

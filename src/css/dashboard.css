@@ -1,5 +1,5 @@
 /* ==========================================================================
-   DASHBOARD — CARDS ANIMADOS, KPIS E DETALHES INTERATIVOS
+   DASHBOARD — CARDS EM CASCATA, KPIS ELÁSTICOS E DETALHES INTERATIVOS
    ========================================================================== */
 
 .dashboard-grid {
@@ -8,16 +8,16 @@
   gap: 16px;
 }
 
-/* Entrada em cascata suave nos cards */
+/* Entrada em cascata suave estilo Apple */
 .dashboard-grid .card {
-  animation: viewEnter .42s var(--ease-smooth) both;
+  animation: viewAppleEnter 0.46s var(--ease-smooth) both;
 }
-.dashboard-grid .card:nth-child(1) { animation-delay: .03s; }
-.dashboard-grid .card:nth-child(2) { animation-delay: .07s; }
-.dashboard-grid .card:nth-child(3) { animation-delay: .11s; }
-.dashboard-grid .card:nth-child(4) { animation-delay: .15s; }
-.dashboard-grid .card:nth-child(5) { animation-delay: .19s; }
-.dashboard-grid .card:nth-child(6) { animation-delay: .23s; }
+.dashboard-grid .card:nth-child(1) { animation-delay: 0.03s; }
+.dashboard-grid .card:nth-child(2) { animation-delay: 0.08s; }
+.dashboard-grid .card:nth-child(3) { animation-delay: 0.13s; }
+.dashboard-grid .card:nth-child(4) { animation-delay: 0.18s; }
+.dashboard-grid .card:nth-child(5) { animation-delay: 0.23s; }
+.dashboard-grid .card:nth-child(6) { animation-delay: 0.28s; }
 
 .kpi-row {
   display: flex;
@@ -42,14 +42,25 @@
   font-family: var(--font-display);
   font-size: 24px;
   font-weight: 800;
-  letter-spacing: -.03em;
+  letter-spacing: -0.03em;
+  color: var(--text-primary);
+  animation: kpiPop 0.45s var(--ease-spring) both;
+  transition: transform 0.28s var(--ease-spring);
+  transform-origin: left center;
 }
+
+.card:hover .kpi strong {
+  transform: scale(1.03);
+}
+
+.kpi strong.text-positive { color: var(--positive); }
+.kpi strong.text-negative { color: var(--negative); }
 
 .kpi span {
   font-size: 11px;
   font-weight: 700;
   color: var(--text-muted);
-  letter-spacing: .05em;
+  letter-spacing: 0.05em;
 }
 
 .chart-placeholder {
@@ -90,28 +101,33 @@
   justify-content: space-between;
   gap: 10px;
   transition:
-    transform .2s var(--ease-spring),
-    border-color .2s ease,
-    background .2s ease,
-    box-shadow .2s ease;
+    transform 0.26s var(--ease-spring),
+    border-color 0.22s ease,
+    background 0.22s ease,
+    box-shadow 0.24s ease;
 }
 
 .today-item:hover {
-  transform: translateX(4px);
-  border-color: var(--accent-light);
+  transform: translate3d(5px, 0, 0);
+  border-color: var(--accent);
   background: var(--bg-card);
-  box-shadow: var(--shadow-xs);
+  box-shadow: 0 6px 18px -6px rgba(1, 255, 95, 0.3);
+}
+
+.today-item:active {
+  transform: scale(0.98);
 }
 
 .today-item.selected {
   border-color: var(--accent);
   background: var(--accent-soft);
-  box-shadow: 0 4px 14px rgba(79, 70, 229, .12);
+  box-shadow: 0 6px 18px -4px rgba(1, 255, 95, 0.34);
 }
 
 .today-item strong {
   display: block;
   font-size: 13.5px;
+  color: var(--text-primary);
 }
 
 .today-item span {
@@ -123,7 +139,7 @@
   display: flex;
   flex-direction: column;
   gap: 14px;
-  animation: fadeIn .25s ease;
+  animation: viewAppleEnter 0.3s var(--ease-smooth);
 }
 
 .detail-meta {
@@ -140,6 +156,8 @@
 }
 
 .agenda-card {
+  position: relative;
+  overflow: hidden;
   background: var(--bg-card);
   border: 1px solid var(--border-subtle);
   border-radius: var(--radius-md);
@@ -148,12 +166,17 @@
   flex-direction: column;
   gap: 3px;
   box-shadow: var(--shadow-xs);
-  transition: transform .2s var(--ease-spring), border-color .2s ease;
+  animation: rowSlideIn 0.3s var(--ease-smooth) both;
+  transition:
+    transform 0.26s var(--ease-spring),
+    border-color 0.22s ease,
+    box-shadow 0.24s ease;
 }
 
 .agenda-card:hover {
-  transform: translateY(-2px);
-  border-color: var(--accent-light);
+  transform: translate3d(0, -2px, 0) scale(1.015);
+  border-color: var(--accent);
+  box-shadow: 0 8px 18px -8px rgba(1, 255, 95, 0.38);
 }
 
 .agenda-card strong {
@@ -167,12 +190,14 @@
 
 .kpi-editable {
   cursor: pointer;
-  border-bottom: 1.5px dashed var(--accent-light);
-  transition: color .18s ease;
+  border-bottom: 2px dashed var(--accent);
+  transition: color 0.18s ease, background 0.18s ease;
+  border-radius: 4px;
+  padding: 0 2px;
 }
 
 .kpi-editable:hover {
-  color: var(--accent);
+  background: var(--accent-soft);
 }
 
 @media (max-width: 1366px) {

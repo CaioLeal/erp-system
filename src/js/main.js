@@ -10,6 +10,10 @@ import { initBalanco, renderBalanco } from './balanco.js';
 import { initDashboard, renderDashboard, renderAgenda } from './dashboard.js';
 import { initAuth } from './auth.js';
 import { initConta, renderConta } from './conta.js';
+import { initMotion, refreshSidebarIndicator, pulseTopBar } from './motion.js';
+
+// Inicia o motor de animações (já funciona também na tela de login)
+initMotion();
 
 // Saudação dinâmica por horário
 function setGreeting() {
@@ -28,7 +32,10 @@ const sections = document.querySelectorAll('.view-section');
 function switchSection(sectionId) {
   navItems.forEach((btn) => btn.classList.toggle('active', btn.dataset.section === sectionId));
   sections.forEach((sec) => sec.classList.toggle('active', sec.id === `view-${sectionId}`));
-  if (sectionId === 'balanco') renderBalanco();
+  refreshSidebarIndicator(false);
+  pulseTopBar();
+
+  if (sectionId === 'balanco') renderBalanco(true);
   if (sectionId === 'contas') renderContas();
   closeDrawers();
   if (sectionId === 'dashboard') renderDashboard();
@@ -53,6 +60,7 @@ function closeDrawers() {
 document.getElementById('btn-open-menu')?.addEventListener('click', () => {
   sidebar.classList.add('open');
   overlay.classList.add('active');
+  setTimeout(() => refreshSidebarIndicator(true), 60);
 });
 
 document.getElementById('btn-close-menu')?.addEventListener('click', closeDrawers);
@@ -67,17 +75,18 @@ document.getElementById('btn-toggle-agenda-tablet')?.addEventListener('click', o
 document.getElementById('btn-close-agenda')?.addEventListener('click', closeDrawers);
 overlay?.addEventListener('click', closeDrawers);
 
-// Mini calendário interativo
+// Mini calendário interativo com deslize direcional
 let currentDate = new Date();
 let selectedDate = new Date();
 
-function renderCalendar() {
+function renderCalendar(direction = '') {
   const year = currentDate.getFullYear();
   const month = currentDate.getMonth();
   const label = document.getElementById('cal-month-label');
   const daysEl = document.getElementById('cal-days');
 
   label.textContent = currentDate.toLocaleDateString('pt-BR', { month: 'long', year: 'numeric' });
+  daysEl.classList.remove('cal-slide-next', 'cal-slide-prev');
   daysEl.innerHTML = '';
 
   const firstDay = new Date(year, month, 1);
@@ -109,6 +118,11 @@ function renderCalendar() {
 
     daysEl.appendChild(btn);
   }
+
+  if (direction === 'next' || direction === 'prev') {
+    void daysEl.offsetWidth;
+    daysEl.classList.add(direction === 'next' ? 'cal-slide-next' : 'cal-slide-prev');
+  }
 }
 
 function updateAgendaHeader() {
@@ -119,12 +133,12 @@ function updateAgendaHeader() {
 
 document.getElementById('cal-prev')?.addEventListener('click', () => {
   currentDate.setMonth(currentDate.getMonth() - 1);
-  renderCalendar();
+  renderCalendar('prev');
 });
 
 document.getElementById('cal-next')?.addEventListener('click', () => {
   currentDate.setMonth(currentDate.getMonth() + 1);
-  renderCalendar();
+  renderCalendar('next');
 });
 
 setGreeting();
@@ -144,6 +158,7 @@ initAuth(() => {
   initBalanco();
   initDashboard(() => selectedDate);
   initConta();
+  requestAnimationFrame(() => refreshSidebarIndicator(true));
 });
 
 document.querySelector('[data-jump="vendas"]')?.addEventListener('click', () => {
@@ -181,6 +196,7 @@ function reopenSide(side) {
   appShell.classList.remove(cls);
   reopenBtn?.classList.remove('visible');
   localStorage.removeItem(`lerp_${cls}`);
+  if (side === 'left') setTimeout(() => refreshSidebarIndicator(true), 220);
 }
 
 btnCollapseLeft?.addEventListener('click', () => collapseSide('left'));
@@ -188,7 +204,6 @@ btnCollapseRight?.addEventListener('click', () => collapseSide('right'));
 btnReopenLeft?.addEventListener('click', () => reopenSide('left'));
 btnReopenRight?.addEventListener('click', () => reopenSide('right'));
 
-// Restaura preferência do usuário ao recarregar
 if (window.innerWidth > 780 && localStorage.getItem('lerp_left-collapsed')) {
   appShell?.classList.add('left-collapsed');
   btnReopenLeft?.classList.add('visible');

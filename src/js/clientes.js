@@ -1,9 +1,9 @@
 /* ==========================================================================
-   CLIENTES — CADASTRO COMPLETO, APELIDO, BUSCA E CEP AUTOMÁTICO
+   CLIENTES — CADASTRO COMPLETO, APELIDO, CPF/CNPJ, IE E CEP AUTOMÁTICO
    ========================================================================== */
 
 import { db, saveState, uid } from './store.js';
-import { attachPhoneMask, attachCepLookup } from './masks.js';
+import { attachPhoneMask, attachCepLookup, attachCpfCnpjMask } from './masks.js';
 import { esc } from './security.js';
 
 let searchTerm = '';
@@ -29,9 +29,14 @@ export function renderClientes() {
 
   const filtrados = db.clientes.filter((c) => {
     const q = searchTerm.toLowerCase();
+    const qDigits = searchTerm.replace(/\D/g, '');
+    const docDigits = (c.documento || '').replace(/\D/g, '');
     return (
       (c.nome || '').toLowerCase().includes(q) ||
       (c.apelido || '').toLowerCase().includes(q) ||
+      (c.documento || '').toLowerCase().includes(q) ||
+      (qDigits && docDigits.includes(qDigits)) ||
+      (c.ie || '').toLowerCase().includes(q) ||
       (c.telefone || '').toLowerCase().includes(q) ||
       (c.logradouro || '').toLowerCase().includes(q) ||
       (c.bairro || '').toLowerCase().includes(q) ||
@@ -44,7 +49,7 @@ export function renderClientes() {
     <header class="page-header">
       <div>
         <h1>Clientes</h1>
-        <p class="subtitle">Cadastro de clientes fixos, apelidos e endereços de entrega.</p>
+        <p class="subtitle">Cadastro de clientes fixos, apelidos, CPF/CNPJ e endereços de entrega.</p>
       </div>
       <button class="btn-primary" id="btn-novo-cliente">+ Novo cliente</button>
     </header>
@@ -52,7 +57,7 @@ export function renderClientes() {
     <div class="section-toolbar">
       <div class="search-box">
         <span class="material-symbols-rounded">search</span>
-        <input type="text" id="search-clientes" placeholder="Buscar por nome, apelido, WhatsApp, rua ou bairro..." value="${esc(searchTerm)}" />
+        <input type="text" id="search-clientes" placeholder="Buscar por nome, apelido, CPF/CNPJ, WhatsApp ou bairro..." value="${esc(searchTerm)}" />
       </div>
     </div>
 
@@ -64,7 +69,7 @@ export function renderClientes() {
         <table class="erp-table">
           <thead>
             <tr>
-              <th>Cliente / Apelido</th>
+              <th>Cliente / Documento</th>
               <th>WhatsApp</th>
               <th>Canal</th>
               <th>Endereço</th>
@@ -75,6 +80,10 @@ export function renderClientes() {
             ${filtrados
               .map((c) => {
                 const end = formatEnderecoResumo(c);
+                const docInfo = [
+                  c.documento ? c.documento : '',
+                  c.ie ? `IE: ${c.ie}` : '',
+                ].filter(Boolean).join(' • ');
                 return `
                   <tr>
                     <td>
@@ -82,6 +91,7 @@ export function renderClientes() {
                         ${esc(c.nome)}
                         ${c.apelido ? `<span class="alias-tag">${esc(c.apelido)}</span>` : ''}
                       </div>
+                      ${docInfo ? `<div class="cell-sub">${esc(docInfo)}</div>` : ''}
                       ${c.obs ? `<div class="cell-sub">${esc(c.obs)}</div>` : ''}
                     </td>
                     <td>${esc(c.telefone || '—')}</td>
@@ -151,13 +161,23 @@ function openClienteModal(cliente = null) {
       <form id="form-cliente">
         <div class="form-grid">
           <div class="form-field">
-            <label>Nome completo *</label>
+            <label>Nome completo / Razão Social *</label>
             <input name="nome" required value="${esc(cliente?.nome || '')}" placeholder="Ex: Maria Silva" />
           </div>
           <div class="form-field">
             <label>Apelido / Nome Fantasia</label>
             <input name="apelido" value="${esc(cliente?.apelido || '')}" placeholder="Ex: Dona Maria / Mercado Central" />
           </div>
+
+          <div class="form-field">
+            <label>CPF ou CNPJ (opcional)</label>
+            <input name="documento" id="cli-documento" value="${esc(cliente?.documento || '')}" placeholder="000.000.000-00 ou 00.000.000/0001-00" maxlength="18" />
+          </div>
+          <div class="form-field">
+            <label>Inscrição Estadual — IE (opcional)</label>
+            <input name="ie" value="${esc(cliente?.ie || '')}" placeholder="Somente se possuir" />
+          </div>
+
           <div class="form-field">
             <label>WhatsApp / Telefone</label>
             <input name="telefone" value="${esc(cliente?.telefone || '')}" placeholder="(11) 99999-9999" />
@@ -219,6 +239,7 @@ function openClienteModal(cliente = null) {
 
   document.body.appendChild(backdrop);
   attachPhoneMask(backdrop.querySelector('input[name="telefone"]'));
+  attachCpfCnpjMask(backdrop.querySelector('#cli-documento'));
   attachCepLookup(
     backdrop.querySelector('#cli-cep'),
     {
@@ -243,6 +264,8 @@ function openClienteModal(cliente = null) {
     const data = {
       nome: raw.nome.trim(),
       apelido: raw.apelido.trim(),
+      documento: raw.documento.trim(),
+      ie: raw.ie.trim(),
       telefone: raw.telefone.trim(),
       canal: raw.canal,
       cep: raw.cep.trim(),

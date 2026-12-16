@@ -1,5 +1,5 @@
 /* ==========================================================================
-   BALANÇO & DESPESAS — BENTO COMPACTO, RANKINGS E RESPONSIVIDADE
+   BALANÇO & DESPESAS — BENTO COMPACTO, RANKINGS E ANIMAÇÕES EM CASCATA
    ========================================================================== */
 
 .balanco-header-compact {
@@ -18,6 +18,8 @@
 }
 
 .balanco-kpi-card {
+  position: relative;
+  overflow: hidden;
   background: var(--bg-card);
   border: 1px solid var(--border-subtle);
   border-radius: var(--radius-md);
@@ -26,14 +28,24 @@
   display: flex;
   flex-direction: column;
   gap: 3px;
-  animation: viewEnter 0.35s var(--ease-smooth) both;
-  transition: transform 0.22s var(--ease-spring), box-shadow 0.22s ease, border-color 0.22s ease;
+  animation: viewAppleEnter 0.42s var(--ease-smooth) both;
+  transition:
+    transform 0.28s var(--ease-spring),
+    box-shadow 0.26s ease,
+    border-color 0.24s ease;
 }
 
+.balanco-kpi-card:nth-child(1) { animation-delay: 0.02s; }
+.balanco-kpi-card:nth-child(2) { animation-delay: 0.06s; }
+.balanco-kpi-card:nth-child(3) { animation-delay: 0.10s; }
+.balanco-kpi-card:nth-child(4) { animation-delay: 0.14s; }
+.balanco-kpi-card:nth-child(5) { animation-delay: 0.18s; }
+.balanco-kpi-card:nth-child(6) { animation-delay: 0.22s; }
+
 .balanco-kpi-card:hover {
-  transform: translateY(-2px);
+  transform: translate3d(0, -3px, 0);
   box-shadow: var(--shadow-hover);
-  border-color: rgba(99, 102, 241, 0.28);
+  border-color: var(--accent);
 }
 
 .balanco-kpi-card span {
@@ -49,7 +61,11 @@
   font-size: 18px;
   font-weight: 800;
   letter-spacing: -0.03em;
+  color: var(--text-primary);
 }
+
+.balanco-kpi-card strong.text-positive { color: var(--positive); }
+.balanco-kpi-card strong.text-negative { color: var(--negative); }
 
 .balanco-kpi-card small {
   font-size: 11px;
@@ -67,7 +83,12 @@
   padding: 16px 18px;
   display: flex;
   flex-direction: column;
+  animation: viewAppleEnter 0.48s var(--ease-smooth) both;
 }
+
+.balanco-card-compact:nth-child(1) { animation-delay: 0.12s; }
+.balanco-card-compact:nth-child(2) { animation-delay: 0.18s; }
+.balanco-card-compact:nth-child(3) { animation-delay: 0.24s; }
 
 .pie-canvas-wrap.compact {
   position: relative;
@@ -95,13 +116,19 @@
   border-radius: var(--radius-sm);
   background: var(--bg-card-subtle);
   border: 1px solid var(--border-subtle);
-  transition: transform 0.18s var(--ease-spring), border-color 0.18s ease, background 0.18s ease;
+  animation: rowSlideIn 0.34s var(--ease-smooth) both;
+  transition:
+    transform 0.24s var(--ease-spring),
+    border-color 0.2s ease,
+    background 0.2s ease,
+    box-shadow 0.22s ease;
 }
 
 .rank-item:hover {
-  transform: translateX(3px);
+  transform: translate3d(4px, 0, 0);
   background: var(--bg-card);
-  border-color: var(--accent-light);
+  border-color: var(--accent);
+  box-shadow: 0 4px 14px -6px rgba(1, 255, 95, 0.35);
 }
 
 .rank-left {
@@ -114,6 +141,7 @@
 .rank-left strong {
   display: block;
   font-size: 12.5px;
+  color: var(--text-primary);
   white-space: nowrap;
   overflow: hidden;
   text-overflow: ellipsis;
@@ -129,7 +157,8 @@
   height: 24px;
   border-radius: 8px;
   background: var(--accent-soft);
-  color: var(--accent);
+  color: var(--text-primary);
+  border: 1px solid rgba(1, 255, 95, 0.45);
   font-family: var(--font-display);
   font-size: 11px;
   font-weight: 800;
@@ -137,9 +166,15 @@
   align-items: center;
   justify-content: center;
   flex-shrink: 0;
+  transition: transform 0.24s var(--ease-spring), background 0.2s ease;
 }
 
-/* Monitores menores (1280px – 1500px) */
+.rank-item:hover .rank-pos {
+  background: var(--accent);
+  color: var(--on-accent);
+  transform: scale(1.12) rotate(-6deg);
+}
+
 @media (max-width: 1500px) {
   .balanco-kpis-6 {
     grid-template-columns: repeat(3, minmax(0, 1fr));
@@ -150,7 +185,6 @@
   }
 }
 
-/* Tablets */
 @media (max-width: 1120px) {
   .balanco-kpis-6 {
     grid-template-columns: repeat(2, minmax(0, 1fr));
@@ -161,7 +195,6 @@
   }
 }
 
-/* Mobile */
 @media (max-width: 560px) {
   .balanco-kpis-6 {
     grid-template-columns: 1fr;

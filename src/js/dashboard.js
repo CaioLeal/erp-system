@@ -1,11 +1,12 @@
 /* ==========================================================================
-   DASHBOARD & AGENDA — KPIS, GRÁFICOS SEMANAIS E DETALHE RÁPIDO
+   DASHBOARD & AGENDA — GRÁFICOS #01FF5F, ODÔMETRO E DETALHE FLUIDO
    ========================================================================== */
 
 import Chart from 'chart.js/auto';
 import { db, saveState, subscribe, formatBRL } from './store.js';
 import { openVendaModal, renderVendas } from './vendas.js';
 import { esc } from './security.js';
+import { animateNumber } from './motion.js';
 
 let barChart = null;
 let lineChart = null;
@@ -87,8 +88,8 @@ export function renderDashboard() {
     <article class="card">
       <h2 class="card-title">Pedidos na semana</h2>
       <div class="kpi-row">
-        <div class="kpi"><strong>${vendasSemana.length}</strong><span>REGISTRADOS</span></div>
-        <div class="kpi"><strong>${entreguesSemana}</strong><span>ENTREGUES</span></div>
+        <div class="kpi"><strong id="dash-kpi-reg">0</strong><span>REGISTRADOS</span></div>
+        <div class="kpi"><strong id="dash-kpi-ent">0</strong><span>ENTREGUES</span></div>
       </div>
       <div class="chart-box"><canvas id="chart-pedidos-semana"></canvas></div>
     </article>
@@ -96,7 +97,7 @@ export function renderDashboard() {
     <article class="card">
       <h2 class="card-title">Faturamento vs. Meta</h2>
       <div class="kpi-row">
-        <div class="kpi"><strong>${formatBRL(faturamentoMes)}</strong><span>NO MÊS</span></div>
+        <div class="kpi"><strong id="dash-kpi-fat">R$ 0,00</strong><span>NO MÊS</span></div>
         <div class="kpi">
           <strong class="kpi-editable" id="btn-edit-meta" title="Clique para alterar a meta">${formatBRL(db.metaMensal)}</strong>
           <span>META (CLIQUE P/ EDITAR)</span>
@@ -117,8 +118,8 @@ export function renderDashboard() {
     <article class="card">
       <h2 class="card-title">Fluxo da semana</h2>
       <div class="kpi-row">
-        <div class="kpi"><strong class="text-positive">${formatBRL(entradasSemana)}</strong><span>ENTRADAS</span></div>
-        <div class="kpi"><strong class="text-negative">${formatBRL(saidasSemana)}</strong><span>SAÍDAS</span></div>
+        <div class="kpi"><strong class="text-positive" id="dash-kpi-in">R$ 0,00</strong><span>ENTRADAS</span></div>
+        <div class="kpi"><strong class="text-negative" id="dash-kpi-out">R$ 0,00</strong><span>SAÍDAS</span></div>
       </div>
     </article>
 
@@ -181,6 +182,13 @@ export function renderDashboard() {
     </article>
   `;
 
+  // Odômetro suave nos KPIs principais do dashboard
+  animateNumber(grid.querySelector('#dash-kpi-reg'), 0, vendasSemana.length, (v) => String(Math.round(v)), 520);
+  animateNumber(grid.querySelector('#dash-kpi-ent'), 0, entreguesSemana, (v) => String(Math.round(v)), 520);
+  animateNumber(grid.querySelector('#dash-kpi-fat'), 0, faturamentoMes, formatBRL, 680);
+  animateNumber(grid.querySelector('#dash-kpi-in'), 0, entradasSemana, formatBRL, 640);
+  animateNumber(grid.querySelector('#dash-kpi-out'), 0, saidasSemana, formatBRL, 640);
+
   grid.querySelector('#btn-edit-meta')?.addEventListener('click', () => {
     const nova = prompt('Nova meta mensal de faturamento (R$):', String(db.metaMensal));
     if (nova === null) return;
@@ -231,15 +239,24 @@ function renderCharts(weekISOs, vendasSemana) {
       type: 'bar',
       data: {
         labels,
-        datasets: [{ data: counts, backgroundColor: '#4f46e5', borderRadius: 6, barThickness: 14 }],
+        datasets: [
+          {
+            data: counts,
+            backgroundColor: '#01ff5f',
+            hoverBackgroundColor: '#0a0c0b',
+            borderRadius: 8,
+            barThickness: 16,
+          },
+        ],
       },
       options: {
         responsive: true,
         maintainAspectRatio: false,
+        animation: { duration: 700, easing: 'easeOutQuart' },
         plugins: { legend: { display: false } },
         scales: {
-          x: { grid: { display: false } },
-          y: { beginAtZero: true, ticks: { stepSize: 1 }, grid: { color: '#e6ecf5' } },
+          x: { grid: { display: false }, ticks: { color: '#3f4743' } },
+          y: { beginAtZero: true, ticks: { stepSize: 1, color: '#717b76' }, grid: { color: '#edf1ef' } },
         },
       },
     });
@@ -253,17 +270,37 @@ function renderCharts(weekISOs, vendasSemana) {
       data: {
         labels,
         datasets: [
-          { label: 'Realizado', data: acumulado, borderColor: '#4f46e5', backgroundColor: '#4f46e5', tension: .25, pointRadius: 3 },
-          { label: 'Meta semanal', data: metaLinha, borderColor: '#94a3b8', borderDash: [5, 5], pointRadius: 0, fill: false },
+          {
+            label: 'Realizado',
+            data: acumulado,
+            borderColor: '#0a0c0b',
+            backgroundColor: 'rgba(1, 255, 95, 0.16)',
+            pointBackgroundColor: '#01ff5f',
+            pointBorderColor: '#0a0c0b',
+            pointBorderWidth: 2,
+            pointRadius: 4,
+            pointHoverRadius: 6,
+            tension: 0.32,
+            fill: true,
+          },
+          {
+            label: 'Meta semanal',
+            data: metaLinha,
+            borderColor: '#9ca8a2',
+            borderDash: [5, 5],
+            pointRadius: 0,
+            fill: false,
+          },
         ],
       },
       options: {
         responsive: true,
         maintainAspectRatio: false,
+        animation: { duration: 820, easing: 'easeOutQuart' },
         plugins: { legend: { display: false } },
         scales: {
-          x: { grid: { display: false } },
-          y: { beginAtZero: true, grid: { color: '#e6ecf5' } },
+          x: { grid: { display: false }, ticks: { color: '#3f4743' } },
+          y: { beginAtZero: true, ticks: { color: '#717b76' }, grid: { color: '#edf1ef' } },
         },
       },
     });
@@ -308,8 +345,8 @@ export function renderAgenda(dateObj) {
 
   list.innerHTML = items
     .map(
-      (it) => `
-    <div class="agenda-card">
+      (it, idx) => `
+    <div class="agenda-card" style="animation-delay: ${idx * 0.045}s;">
       <strong class="${it.cls}">${esc(it.titulo)}</strong>
       <span>${esc(it.sub)}</span>
     </div>

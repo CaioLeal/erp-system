@@ -1,9 +1,9 @@
 /* ==========================================================================
-   FORNECEDORES — CADASTRO COMPLETO, NOME FANTASIA, CEP E CATEGORIAS
+   FORNECEDORES — CADASTRO COMPLETO, CPF/CNPJ, IE, CEP E CATEGORIAS
    ========================================================================== */
 
 import { db, saveState, uid, getCategorias, addCategoriaOuSub } from './store.js';
-import { attachPhoneMask, attachCepLookup } from './masks.js';
+import { attachPhoneMask, attachCepLookup, attachCpfCnpjMask } from './masks.js';
 import { esc } from './security.js';
 
 let searchTerm = '';
@@ -25,9 +25,14 @@ export function renderFornecedores() {
 
   const filtrados = db.fornecedores.filter((f) => {
     const q = searchTerm.toLowerCase();
+    const qDigits = searchTerm.replace(/\D/g, '');
+    const docDigits = (f.documento || '').replace(/\D/g, '');
     return (
       (f.nome || '').toLowerCase().includes(q) ||
       (f.apelido || '').toLowerCase().includes(q) ||
+      (f.documento || '').toLowerCase().includes(q) ||
+      (qDigits && docDigits.includes(qDigits)) ||
+      (f.ie || '').toLowerCase().includes(q) ||
       (f.categoria || '').toLowerCase().includes(q) ||
       (f.contato || '').toLowerCase().includes(q) ||
       (f.bairro || '').toLowerCase().includes(q) ||
@@ -47,7 +52,7 @@ export function renderFornecedores() {
     <div class="section-toolbar">
       <div class="search-box">
         <span class="material-symbols-rounded">search</span>
-        <input type="text" id="search-fornecedores" placeholder="Buscar por nome, nome fantasia, categoria ou cidade..." value="${esc(searchTerm)}" />
+        <input type="text" id="search-fornecedores" placeholder="Buscar por nome, fantasia, CPF/CNPJ, categoria ou cidade..." value="${esc(searchTerm)}" />
       </div>
     </div>
 
@@ -59,7 +64,7 @@ export function renderFornecedores() {
         <table class="erp-table">
           <thead>
             <tr>
-              <th>Fornecedor / Fantasia</th>
+              <th>Fornecedor / Documento</th>
               <th>Categoria</th>
               <th>Contato / WhatsApp</th>
               <th>Pagamento</th>
@@ -70,6 +75,10 @@ export function renderFornecedores() {
             ${filtrados
               .map((f) => {
                 const end = formatEnderecoForn(f);
+                const docInfo = [
+                  f.documento ? f.documento : '',
+                  f.ie ? `IE: ${f.ie}` : '',
+                ].filter(Boolean).join(' • ');
                 return `
                   <tr>
                     <td>
@@ -77,6 +86,7 @@ export function renderFornecedores() {
                         ${esc(f.nome)}
                         ${f.apelido ? `<span class="alias-tag">${esc(f.apelido)}</span>` : ''}
                       </div>
+                      ${docInfo ? `<div class="cell-sub">${esc(docInfo)}</div>` : ''}
                       ${end ? `<div class="cell-sub">${esc(end)}</div>` : ''}
                       ${f.obs ? `<div class="cell-sub">${esc(f.obs)}</div>` : ''}
                     </td>
@@ -151,6 +161,16 @@ function openFornecedorModal(forn = null) {
             <label>Apelido / Nome Fantasia</label>
             <input name="apelido" value="${esc(forn?.apelido || '')}" placeholder="Ex: Alho do Ceasa / João Potes" />
           </div>
+
+          <div class="form-field">
+            <label>CPF ou CNPJ (opcional)</label>
+            <input name="documento" id="forn-documento" value="${esc(forn?.documento || '')}" placeholder="000.000.000-00 ou 00.000.000/0001-00" maxlength="18" />
+          </div>
+          <div class="form-field">
+            <label>Inscrição Estadual — IE (opcional)</label>
+            <input name="ie" value="${esc(forn?.ie || '')}" placeholder="Somente se possuir" />
+          </div>
+
           <div class="form-field">
             <label>Categoria</label>
             <div class="cat-select-row">
@@ -220,6 +240,7 @@ function openFornecedorModal(forn = null) {
 
   document.body.appendChild(backdrop);
   attachPhoneMask(backdrop.querySelector('input[name="contato"]'));
+  attachCpfCnpjMask(backdrop.querySelector('#forn-documento'));
 
   // Popula categorias dinâmicas
   const catSelect = backdrop.querySelector('#forn-cat-select');
@@ -265,6 +286,8 @@ function openFornecedorModal(forn = null) {
     const data = {
       nome: raw.nome.trim(),
       apelido: raw.apelido.trim(),
+      documento: raw.documento.trim(),
+      ie: raw.ie.trim(),
       categoria: raw.categoria,
       pagamento: raw.pagamento,
       contato: raw.contato.trim(),

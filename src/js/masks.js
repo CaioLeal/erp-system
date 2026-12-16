@@ -169,3 +169,30 @@ export function attachCepLookup(cepInput, fields = {}, statusEl = null) {
 
   cepInput.addEventListener('blur', lookup);
 }
+
+/* ==========================================================================
+   FORMATA AUTOMATICAMENTE CPF (11 DÍGITOS) OU CNPJ (14 DÍGITOS)
+   ========================================================================== */
+// 
+export function formatCpfCnpj(value = '') {
+  const d = String(value).replace(/\D/g, '').slice(0, 14);
+  if (d.length <= 11) {
+    return d
+      .replace(/(\d{3})(\d)/, '$1.$2')
+      .replace(/(\d{3})(\d)/, '$1.$2')
+      .replace(/(\d{3})(\d{1,2})$/, '$1-$2');
+  }
+  return d
+    .replace(/(\d{2})(\d)/, '$1.$2')
+    .replace(/(\d{3})(\d)/, '$1.$2')
+    .replace(/(\d{3})(\d)/, '$1/$2')
+    .replace(/(\d{4})(\d{1,2})$/, '$1-$2');
+}
+
+export function attachCpfCnpjMask(input) {
+  if (!input) return;
+  input.value = formatCpfCnpj(input.value);
+  input.addEventListener('input', () => {
+    input.value = formatCpfCnpj(input.value);
+  });
+}

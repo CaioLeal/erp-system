@@ -1,5 +1,5 @@
 /* ==========================================================================
-   CADASTROS — TOOLBAR, TABELAS MODERNAS, MODAIS COM SPRING E AUTOCOMPLETE
+   CADASTROS — TOOLBAR, TABELAS COM HOVER VERDE, MODAIS E AUTOCOMPLETE
    ========================================================================== */
 
 .section-toolbar {
@@ -26,7 +26,12 @@
   font-size: 19px;
   color: var(--text-muted);
   pointer-events: none;
-  transition: color .2s ease;
+  transition: color 0.22s ease, transform 0.28s var(--ease-spring);
+}
+
+.search-box:focus-within .material-symbols-rounded {
+  color: var(--text-primary);
+  transform: translateY(-50%) scale(1.16) rotate(-10deg);
 }
 
 .search-box input {
@@ -37,12 +42,12 @@
   background: var(--bg-card);
   outline: none;
   box-shadow: var(--shadow-xs);
-  transition: border-color .2s ease, box-shadow .2s ease;
+  transition: border-color 0.22s ease, box-shadow 0.24s ease, transform 0.24s var(--ease-spring);
 }
 
 .search-box input:focus {
   border-color: var(--accent);
-  box-shadow: 0 0 0 4px rgba(79, 70, 229, .12);
+  box-shadow: 0 0 0 4px var(--accent-ring);
 }
 
 .filter-select {
@@ -53,12 +58,16 @@
   outline: none;
   box-shadow: var(--shadow-xs);
   cursor: pointer;
-  transition: border-color .2s ease, box-shadow .2s ease;
+  transition: border-color 0.22s ease, box-shadow 0.24s ease, transform 0.2s var(--ease-spring);
+}
+
+.filter-select:hover {
+  border-color: var(--border-strong);
 }
 
 .filter-select:focus {
   border-color: var(--accent);
-  box-shadow: 0 0 0 4px rgba(79, 70, 229, .12);
+  box-shadow: 0 0 0 4px var(--accent-ring);
 }
 
 /* Tabela moderna arredondada */
@@ -81,7 +90,7 @@
   font-size: 11px;
   font-weight: 700;
   text-transform: uppercase;
-  letter-spacing: .06em;
+  letter-spacing: 0.06em;
   color: var(--text-muted);
   background: var(--bg-card-subtle);
   padding: 14px 18px;
@@ -95,7 +104,7 @@
 }
 
 .erp-table tbody tr {
-  transition: background .18s ease;
+  transition: background 0.2s ease, box-shadow 0.22s ease;
 }
 
 .erp-table tbody tr:last-child td {
@@ -103,7 +112,8 @@
 }
 
 .erp-table tbody tr:hover {
-  background: #f8faff;
+  background: #f4fff8;
+  box-shadow: inset 3px 0 0 var(--accent);
 }
 
 .cell-main {
@@ -122,9 +132,15 @@
   padding: 4px 11px;
   border-radius: 999px;
   font-size: 11.5px;
-  font-weight: 600;
+  font-weight: 700;
   background: var(--accent-soft);
-  color: var(--accent);
+  color: var(--text-primary);
+  border: 1px solid rgba(1, 255, 95, 0.35);
+  transition: transform 0.22s var(--ease-spring), background 0.2s ease;
+}
+
+.erp-table tbody tr:hover .badge {
+  transform: scale(1.04);
 }
 
 .row-actions {
@@ -146,15 +162,15 @@
 .modal-backdrop {
   position: fixed;
   inset: 0;
-  background: rgba(15, 23, 42, .45);
-  backdrop-filter: blur(6px);
-  -webkit-backdrop-filter: blur(6px);
+  background: rgba(10, 12, 11, 0.42);
+  backdrop-filter: blur(8px);
+  -webkit-backdrop-filter: blur(8px);
   display: flex;
   align-items: center;
   justify-content: center;
   padding: 16px;
   z-index: 60;
-  animation: fadeIn .2s ease;
+  animation: fadeIn 0.22s ease;
 }
 
 .modal-card {
@@ -167,7 +183,7 @@
   border: 1px solid var(--border-subtle);
   box-shadow: var(--shadow-drawer);
   padding: 24px 26px;
-  animation: modalPop .3s var(--ease-spring) both;
+  animation: modalPop 0.36s var(--ease-spring) both;
 }
 
 .modal-header {
@@ -181,7 +197,8 @@
   font-family: var(--font-display);
   font-size: 18px;
   font-weight: 800;
-  letter-spacing: -.02em;
+  letter-spacing: -0.02em;
+  color: var(--text-primary);
 }
 
 .form-grid {
@@ -213,8 +230,9 @@
   border: 1.5px solid var(--border-subtle);
   border-radius: var(--radius-sm);
   background: var(--bg-card-subtle);
+  color: var(--text-primary);
   outline: none;
-  transition: border-color .2s ease, background .2s ease, box-shadow .2s ease;
+  transition: border-color 0.2s ease, background 0.2s ease, box-shadow 0.22s ease;
 }
 
 .form-field input:focus,
@@ -222,7 +240,7 @@
 .form-field textarea:focus {
   border-color: var(--accent);
   background: var(--bg-card);
-  box-shadow: 0 0 0 4px rgba(79, 70, 229, .12);
+  box-shadow: 0 0 0 4px var(--accent-ring);
 }
 
 .modal-footer {
@@ -255,7 +273,7 @@
 
 .autocomplete-list.open {
   display: block;
-  animation: viewEnter .18s var(--ease-smooth);
+  animation: viewAppleEnter 0.2s var(--ease-smooth);
 }
 
 .autocomplete-item {
@@ -269,16 +287,18 @@
   display: flex;
   flex-direction: column;
   gap: 2px;
-  transition: background .15s ease;
+  transition: background 0.16s ease, transform 0.2s var(--ease-spring);
 }
 
 .autocomplete-item:hover {
   background: var(--bg-hover);
+  transform: translate3d(3px, 0, 0);
 }
 
 .autocomplete-item strong {
   font-size: 13px;
   font-weight: 600;
+  color: var(--text-primary);
 }
 
 .autocomplete-item span {
@@ -316,12 +336,12 @@
   font-weight: 700;
   color: var(--text-secondary);
   cursor: pointer;
-  transition: background .18s ease, color .18s ease;
+  transition: background 0.2s ease, color 0.2s ease, transform 0.2s var(--ease-spring);
 }
 
 .unit-toggle button.active {
   background: var(--accent-gradient);
-  color: #ffffff;
+  color: var(--on-accent);
 }
 
 @media (max-width: 600px) {
@@ -343,10 +363,7 @@
   }
 }
 
-/* ==========================================================================
-   AJUSTE RUA + NÚMERO 
-   ========================================================================== */
-   /* Linha dividida para Rua + Número e Cidade + UF */
+/* ---------- Ajuste Rua + Número ---------- */
 .form-row-split {
   grid-column: 1 / -1;
   display: grid;
@@ -357,6 +374,7 @@
 .cep-status {
   font-size: 11px;
   font-weight: 600;
+  color: var(--accent-ink);
   min-height: 14px;
   margin-top: 2px;
 }
@@ -379,9 +397,7 @@
   }
 }
 
-/* ==========================================================================
-   GERENCIADOR DE CATEGORIAS & SUBCATEGORIAS
-   ========================================================================== */
+/* ---------- Gerenciador de Categorias & Subcategorias ---------- */
 .cat-manager-add {
   display: flex;
   gap: 10px;
@@ -395,12 +411,13 @@
   border-radius: var(--radius-sm);
   background: var(--bg-card-subtle);
   outline: none;
+  transition: border-color 0.2s ease, box-shadow 0.2s ease;
 }
 
 .cat-manager-add input:focus {
   border-color: var(--accent);
   background: var(--bg-card);
-  box-shadow: 0 0 0 4px rgba(79, 70, 229, .12);
+  box-shadow: 0 0 0 4px var(--accent-ring);
 }
 
 .cat-manager-list {
@@ -420,6 +437,12 @@
   display: flex;
   flex-direction: column;
   gap: 10px;
+  transition: border-color 0.2s ease, transform 0.24s var(--ease-spring);
+}
+
+.cat-manager-card:hover {
+  border-color: var(--accent);
+  transform: translate3d(2px, 0, 0);
 }
 
 .cat-manager-head {
@@ -451,7 +474,13 @@
   border: 1px solid var(--border-subtle);
   font-size: 12px;
   font-weight: 500;
-  color: var(--text-secondary);
+  color: var(--text-primary);
+  transition: transform 0.2s var(--ease-spring), border-color 0.2s ease;
+}
+
+.subcat-chip:hover {
+  transform: translateY(-1px);
+  border-color: var(--accent);
 }
 
 .subcat-chip button {
@@ -463,7 +492,7 @@
   align-items: center;
   padding: 1px;
   border-radius: 50%;
-  transition: color .15s ease, background .15s ease;
+  transition: color 0.15s ease, background 0.15s ease;
 }
 
 .subcat-chip button .material-symbols-rounded {
@@ -471,24 +500,25 @@
 }
 
 .subcat-chip button:hover {
-  color: var(--accent);
+  color: var(--text-primary);
   background: var(--accent-soft);
 }
 
 .subcat-add-btn {
   padding: 4px 10px;
   border-radius: 999px;
-  border: 1.5px dashed var(--accent-light);
+  border: 1.5px dashed var(--accent);
   background: var(--accent-soft);
-  color: var(--accent);
+  color: var(--text-primary);
   font-size: 11.5px;
   font-weight: 700;
   cursor: pointer;
-  transition: all .18s ease;
+  transition: all 0.22s var(--ease-spring);
 }
 
 .subcat-add-btn:hover {
   background: var(--accent);
-  color: #ffffff;
+  color: var(--on-accent);
   border-style: solid;
+  transform: scale(1.05);
 }

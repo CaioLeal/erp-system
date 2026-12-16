@@ -1,0 +1,406 @@
+/* ==========================================================================
+   ANIMATIONS — ENGINE APPLE + ROCKSTAR (PÍLULA LÍQUIDA, SPOTLIGHT E MORPH)
+   ========================================================================== */
+
+/* ---------- 1. Laser Bar no Topo ---------- */
+.lerp-top-laser {
+  position: fixed;
+  top: 0;
+  left: 0;
+  width: 100%;
+  height: 2.5px;
+  z-index: 999;
+  pointer-events: none;
+  opacity: 0;
+  transform: scaleX(0);
+  transform-origin: left center;
+  background: linear-gradient(90deg, transparent 0%, #01ff5f 45%, #7cffae 85%, #01ff5f 100%);
+  box-shadow: 0 0 14px rgba(1, 255, 95, 0.85);
+}
+
+.lerp-top-laser.running {
+  animation: laserSweep 0.62s var(--ease-smooth) forwards;
+}
+
+@keyframes laserSweep {
+  0%   { opacity: 1; transform: scaleX(0); transform-origin: left center; }
+  55%  { opacity: 1; transform: scaleX(1); transform-origin: left center; }
+  56%  { opacity: 1; transform: scaleX(1); transform-origin: right center; }
+  100% { opacity: 0; transform: scaleX(0); transform-origin: right center; }
+}
+
+/* ---------- 2. Sidebar Pílula Líquida (Hover Fluido + Ativo Voador) ---------- */
+.sidebar-nav.has-glide {
+  position: relative;
+}
+
+.sidebar-nav.has-glide .nav-item {
+  position: relative;
+  z-index: 2;
+  transition:
+    color 0.22s ease,
+    transform 0.28s var(--ease-spring);
+}
+
+/* Desliga o background seco individual para a pílula líquida assumir */
+.sidebar-nav.has-glide .nav-item:hover {
+  background: transparent;
+  transform: translate3d(5px, 0, 0);
+}
+
+.sidebar-nav.has-glide .nav-item.active {
+  background: transparent;
+  box-shadow: none;
+  transform: translate3d(0, 0, 0);
+}
+
+.nav-glide-hover,
+.nav-glide-active {
+  position: absolute;
+  top: 0;
+  left: 0;
+  right: 0;
+  border-radius: var(--radius-md);
+  pointer-events: none;
+  will-change: transform, height, opacity;
+}
+
+/* Pílula translúcida que desliza atrás do mouse ao percorrer a lateral */
+.nav-glide-hover {
+  z-index: 0;
+  opacity: 0;
+  background: linear-gradient(90deg, rgba(1, 255, 95, 0.16) 0%, rgba(1, 255, 95, 0.06) 100%);
+  border: 1px solid rgba(1, 255, 95, 0.34);
+  box-shadow: inset 3px 0 0 #01ff5f;
+  transition:
+    transform 0.32s cubic-bezier(0.22, 1.18, 0.36, 1),
+    height 0.24s var(--ease-smooth),
+    opacity 0.2s ease;
+}
+
+.nav-glide-hover.visible {
+  opacity: 1;
+}
+
+/* Pílula ativa #01ff5f que voa entre seções ao clicar */
+.nav-glide-active {
+  z-index: 1;
+  opacity: 0;
+  background: var(--accent-gradient);
+  box-shadow: 0 10px 24px -5px rgba(1, 255, 95, 0.52), inset 0 1px 0 rgba(255, 255, 255, 0.55);
+  transition:
+    transform 0.44s cubic-bezier(0.26, 1.24, 0.36, 1),
+    height 0.28s var(--ease-smooth),
+    opacity 0.22s ease;
+}
+
+.nav-glide-active.visible {
+  opacity: 1;
+}
+
+.nav-glide-hover.no-transition,
+.nav-glide-active.no-transition {
+  transition: none !important;
+}
+
+/* ---------- 3. Spotlight de Vidro 120fps nos Cards ---------- */
+.card::after,
+.balanco-kpi-card::after,
+.calendar-widget::after,
+.cat-manager-card::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  border-radius: inherit;
+  pointer-events: none;
+  opacity: 0;
+  transition: opacity 0.34s ease;
+  background: radial-gradient(
+    300px circle at var(--mx, -200px) var(--my, -200px),
+    rgba(1, 255, 95, 0.13) 0%,
+    rgba(1, 255, 95, 0.04) 40%,
+    transparent 70%
+  );
+}
+
+.calendar-widget,
+.cat-manager-card {
+  position: relative;
+  overflow: hidden;
+}
+
+.card:hover::after,
+.balanco-kpi-card:hover::after,
+.calendar-widget:hover::after,
+.cat-manager-card:hover::after {
+  opacity: 1;
+}
+
+/* ---------- 4. Magnetismo Fluido em Botões e Bolhas ---------- */
+.btn-primary,
+.bubble-toggle-btn,
+.bubble-reopen,
+.brand-mark,
+.cal-nav-btn,
+.btn-baixa {
+  --mag-x: 0px;
+  --mag-y: 0px;
+}
+
+.btn-primary:hover {
+  transform: translate3d(var(--mag-x), calc(-2px + var(--mag-y)), 0) scale(1.02);
+}
+.btn-primary:active {
+  transform: translate3d(var(--mag-x), var(--mag-y), 0) scale(0.95);
+}
+
+.bubble-toggle-btn:hover {
+  transform: translate3d(var(--mag-x), var(--mag-y), 0) scale(1.13);
+}
+.bubble-reopen:hover {
+  transform: translate3d(var(--mag-x), var(--mag-y), 0) scale(1.14);
+}
+.cal-nav-btn:hover {
+  transform: translate3d(var(--mag-x), var(--mag-y), 0) scale(1.12);
+}
+.btn-baixa:hover {
+  transform: translate3d(var(--mag-x), calc(-2px + var(--mag-y)), 0) scale(1.03);
+}
+.brand:hover .brand-mark {
+  transform: translate3d(var(--mag-x), var(--mag-y), 0) rotate(-8deg) scale(1.09);
+}
+
+/* ---------- 5. Onda Tátil (Click Ripple) ---------- */
+.cal-day,
+.contas-tab,
+.today-item,
+.btn-baixa {
+  position: relative;
+  overflow: hidden;
+}
+
+.motion-ripple {
+  position: absolute;
+  border-radius: 50%;
+  pointer-events: none;
+  background: radial-gradient(circle, rgba(1, 255, 95, 0.36) 0%, rgba(1, 255, 95, 0) 70%);
+  transform: scale(0);
+  opacity: 1;
+  animation: rippleExpand 0.52s var(--ease-smooth) forwards;
+}
+
+.btn-primary .motion-ripple,
+.nav-item.active .motion-ripple,
+.cal-day.selected .motion-ripple {
+  background: radial-gradient(circle, rgba(255, 255, 255, 0.58) 0%, rgba(255, 255, 255, 0) 70%);
+}
+
+@keyframes rippleExpand {
+  to {
+    transform: scale(1);
+    opacity: 0;
+  }
+}
+
+/* ---------- 6. Balanço Morphing + Barras de Ranking Animadas ---------- */
+.balanco-kpi-card.kpi-flash {
+  animation: kpiFlashPulse 0.55s var(--ease-smooth);
+}
+
+@keyframes kpiFlashPulse {
+  0%   { border-color: var(--accent); box-shadow: 0 0 0 0 rgba(1, 255, 95, 0.45); transform: translate3d(0, -2px, 0) scale(1.015); }
+  60%  { border-color: var(--accent); box-shadow: 0 0 0 8px rgba(1, 255, 95, 0); transform: translate3d(0, 0, 0) scale(1); }
+  100% { border-color: var(--border-subtle); box-shadow: var(--shadow-xs); }
+}
+
+.morph-container {
+  transition: opacity 0.18s ease, transform 0.22s var(--ease-smooth), filter 0.18s ease;
+}
+
+.morph-container.morph-out {
+  opacity: 0;
+  transform: translate3d(0, 8px, 0) scale(0.985);
+  filter: blur(3px);
+}
+
+/* Barra proporcional animada atrás de cada item do ranking */
+.rank-item {
+  position: relative;
+  overflow: hidden;
+  z-index: 1;
+}
+
+.rank-item .rank-bar {
+  position: absolute;
+  left: 0;
+  top: 0;
+  bottom: 0;
+  z-index: -1;
+  background: linear-gradient(90deg, rgba(1, 255, 95, 0.16) 0%, rgba(1, 255, 95, 0.04) 100%);
+  transform-origin: left center;
+  animation: rankBarGrow 0.65s var(--ease-smooth) both;
+}
+
+@keyframes rankBarGrow {
+  from { transform: scaleX(0); opacity: 0; }
+  to   { transform: scaleX(1); opacity: 1; }
+}
+
+.balanco-period-pill.active-period {
+  background: var(--accent-gradient);
+  color: var(--on-accent);
+  border-color: transparent;
+  font-weight: 700;
+  box-shadow: 0 6px 16px -4px rgba(1, 255, 95, 0.48);
+}
+
+/* ---------- 7. Deslize Direcional do Calendário ---------- */
+.calendar-days.cal-slide-next {
+  animation: calSlideNext 0.34s var(--ease-smooth) both;
+}
+
+.calendar-days.cal-slide-prev {
+  animation: calSlidePrev 0.34s var(--ease-smooth) both;
+}
+
+@keyframes calSlideNext {
+  from { opacity: 0; transform: translate3d(18px, 0, 0); }
+  to   { opacity: 1; transform: translate3d(0, 0, 0); }
+}
+
+@keyframes calSlidePrev {
+  from { opacity: 0; transform: translate3d(-18px, 0, 0); }
+  to   { opacity: 1; transform: translate3d(0, 0, 0); }
+}
+
+/* ---------- 8. Keyframes Base & Cascata ---------- */
+@keyframes viewAppleEnter {
+  from {
+    opacity: 0;
+    transform: translate3d(0, 14px, 0) scale(0.992);
+    filter: blur(4px);
+  }
+  to {
+    opacity: 1;
+    transform: translate3d(0, 0, 0) scale(1);
+    filter: blur(0);
+  }
+}
+
+@keyframes viewEnter {
+  from {
+    opacity: 0;
+    transform: translate3d(0, 10px, 0) scale(0.988);
+  }
+  to {
+    opacity: 1;
+    transform: translate3d(0, 0, 0) scale(1);
+  }
+}
+
+@keyframes modalPop {
+  0% {
+    opacity: 0;
+    transform: translate3d(0, 22px, 0) scale(0.94);
+    filter: blur(5px);
+  }
+  100% {
+    opacity: 1;
+    transform: translate3d(0, 0, 0) scale(1);
+    filter: blur(0);
+  }
+}
+
+@keyframes fadeIn {
+  from { opacity: 0; }
+  to   { opacity: 1; }
+}
+
+@keyframes rowSlideIn {
+  from { opacity: 0; transform: translate3d(-8px, 6px, 0); }
+  to   { opacity: 1; transform: translate3d(0, 0, 0); }
+}
+
+@keyframes kpiPop {
+  0%   { opacity: 0; transform: translate3d(0, 8px, 0) scale(0.92); }
+  100% { opacity: 1; transform: translate3d(0, 0, 0) scale(1); }
+}
+
+@keyframes sheenSweep {
+  0%   { transform: translateX(-140%) skewX(-24deg); }
+  100% { transform: translateX(240%) skewX(-24deg); }
+}
+
+@keyframes statusPulse {
+  0%, 100% { transform: scale(1); box-shadow: 0 0 0 0 rgba(1, 255, 95, 0.55); }
+  50%      { transform: scale(1.18); box-shadow: 0 0 0 5px rgba(1, 255, 95, 0); }
+}
+
+@keyframes badgeDotPulse {
+  0%, 100% { transform: scale(1); opacity: 1; }
+  50%      { transform: scale(1.35); opacity: 0.65; }
+}
+
+@keyframes brandGlowPulse {
+  0%, 100% { box-shadow: 0 6px 18px -4px rgba(1, 255, 95, 0.45); }
+  50%      { box-shadow: 0 10px 26px -2px rgba(1, 255, 95, 0.72); }
+}
+
+/* ---------- 9. Coreografias Individuais por Ícone ---------- */
+@keyframes iconPopSpin     { 0% { transform: scale(1) rotate(0deg); } 45% { transform: scale(1.24) rotate(14deg); } 100% { transform: scale(1.1) rotate(0deg); } }
+@keyframes iconBounce      { 0% { transform: translateY(0) scale(1); } 40% { transform: translateY(-4px) scale(1.15); } 75% { transform: translateY(1px) scale(0.98); } 100% { transform: translateY(0) scale(1.08); } }
+@keyframes iconDrive       { 0% { transform: translateX(0); } 35% { transform: translateX(-2px); } 75% { transform: translateX(6px); } 100% { transform: translateX(2px); } }
+@keyframes iconBoxLift     { 0% { transform: translateY(0) scale(1); } 50% { transform: translateY(-4px) scale(1.16); } 100% { transform: translateY(-1px) scale(1.08); } }
+@keyframes iconSwing       { 0% { transform: rotate(0deg); } 30% { transform: rotate(-15deg) scale(1.12); } 65% { transform: rotate(11deg) scale(1.12); } 100% { transform: rotate(0deg) scale(1.06); } }
+@keyframes iconRoll        { 0% { transform: translateX(0) rotate(0deg); } 50% { transform: translateX(5px) rotate(-9deg); } 100% { transform: translateX(2px) rotate(0deg); } }
+@keyframes iconTilt        { 0% { transform: scale(1) rotate(0deg); } 45% { transform: scale(1.18) rotate(-12deg); } 100% { transform: scale(1.08) rotate(0deg); } }
+@keyframes iconFloat       { 0% { transform: translateY(0); } 50% { transform: translateY(-4px) scale(1.12); } 100% { transform: translateY(0) scale(1.06); } }
+@keyframes iconQuarterSpin { 0% { transform: rotate(0deg) scale(1); } 60% { transform: rotate(98deg) scale(1.14); } 100% { transform: rotate(90deg) scale(1.08); } }
+@keyframes iconGearSpin    { 0% { transform: rotate(0deg) scale(1); } 100% { transform: rotate(90deg) scale(1.12); } }
+@keyframes iconPencilWrite { 0% { transform: rotate(0deg); } 30% { transform: rotate(-16deg) translate(-1px, 1px); } 65% { transform: rotate(8deg) translate(1px, -1px); } 100% { transform: rotate(-6deg) scale(1.1); } }
+@keyframes iconTrashShake  { 0%, 100% { transform: rotate(0deg) scale(1.08); } 25% { transform: rotate(-13deg) scale(1.12); } 55% { transform: rotate(13deg) scale(1.12); } 80% { transform: rotate(-6deg) scale(1.08); } }
+@keyframes iconCopyPop     { 0% { transform: scale(1); } 45% { transform: scale(1.24) translate(-1px, -2px); } 100% { transform: scale(1.1); } }
+
+.nav-item[data-section="dashboard"]:hover .material-symbols-rounded    { animation: iconPopSpin 0.45s var(--ease-spring) forwards; }
+.nav-item[data-section="clientes"]:hover .material-symbols-rounded     { animation: iconBounce 0.48s var(--ease-spring) forwards; }
+.nav-item[data-section="fornecedores"]:hover .material-symbols-rounded { animation: iconDrive 0.45s var(--ease-smooth) forwards; }
+.nav-item[data-section="produtos"]:hover .material-symbols-rounded     { animation: iconBoxLift 0.42s var(--ease-spring) forwards; }
+.nav-item[data-section="vendas"]:hover .material-symbols-rounded       { animation: iconSwing 0.5s var(--ease-spring) forwards; }
+.nav-item[data-section="compras"]:hover .material-symbols-rounded      { animation: iconRoll 0.45s var(--ease-spring) forwards; }
+.nav-item[data-section="contas"]:hover .material-symbols-rounded       { animation: iconTilt 0.45s var(--ease-spring) forwards; }
+.nav-item[data-section="despesas"]:hover .material-symbols-rounded     { animation: iconFloat 0.45s var(--ease-spring) forwards; }
+.nav-item[data-section="balanco"]:hover .material-symbols-rounded      { animation: iconQuarterSpin 0.52s var(--ease-spring) forwards; }
+.nav-item[data-section="conta"]:hover .material-symbols-rounded        { animation: iconGearSpin 0.5s var(--ease-spring) forwards; }
+
+.icon-btn[title="Editar"]:hover .material-symbols-rounded          { animation: iconPencilWrite 0.45s var(--ease-spring) forwards; }
+.icon-btn[title="Excluir"]:hover .material-symbols-rounded         { animation: iconTrashShake 0.42s ease forwards; }
+.icon-btn[title="Duplicar pedido"]:hover .material-symbols-rounded { animation: iconCopyPop 0.38s var(--ease-spring) forwards; }
+
+/* Cascata nas linhas de tabela e campos do modal */
+.erp-table tbody tr { animation: rowSlideIn 0.32s var(--ease-smooth) both; }
+.erp-table tbody tr:nth-child(1)  { animation-delay: 0.02s; }
+.erp-table tbody tr:nth-child(2)  { animation-delay: 0.04s; }
+.erp-table tbody tr:nth-child(3)  { animation-delay: 0.06s; }
+.erp-table tbody tr:nth-child(4)  { animation-delay: 0.08s; }
+.erp-table tbody tr:nth-child(5)  { animation-delay: 0.10s; }
+.erp-table tbody tr:nth-child(6)  { animation-delay: 0.12s; }
+.erp-table tbody tr:nth-child(7)  { animation-delay: 0.14s; }
+.erp-table tbody tr:nth-child(8)  { animation-delay: 0.16s; }
+.erp-table tbody tr:nth-child(9)  { animation-delay: 0.18s; }
+.erp-table tbody tr:nth-child(10) { animation-delay: 0.20s; }
+
+.modal-card .form-field { animation: viewEnter 0.34s var(--ease-smooth) both; }
+.modal-card .form-field:nth-child(1) { animation-delay: 0.03s; }
+.modal-card .form-field:nth-child(2) { animation-delay: 0.06s; }
+.modal-card .form-field:nth-child(3) { animation-delay: 0.09s; }
+.modal-card .form-field:nth-child(4) { animation-delay: 0.12s; }
+.modal-card .form-field:nth-child(5) { animation-delay: 0.15s; }
+.modal-card .form-field:nth-child(6) { animation-delay: 0.18s; }
+
+@media (prefers-reduced-motion: reduce) {
+  *, *::before, *::after {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+  }
+}

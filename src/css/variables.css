@@ -1,39 +1,42 @@
 /* ==========================================================================
-   VARIABLES — LEAL ERP (MODERNO, SUAVE E ARREDONDADO)
+   VARIABLES — LERP REBRAND (#01FF5F + BRANCO PURO + TIPOGRAFIA PRETA)
    ========================================================================== */
 
 :root {
-  /* Superfícies */
-  --bg-app: #f2f5fa;
-  --bg-sidebar: rgba(255, 255, 255, .88);
+  /* Superfícies (Fundo branco puro + cartões limpos estilo Apple) */
+  --bg-app: #ffffff;
+  --bg-sidebar: #f8faf9;
   --bg-card: #ffffff;
-  --bg-card-subtle: #f7f9fc;
-  --bg-hover: #eef2ff;
-  --bg-active: #e0e7ff;
+  --bg-card-subtle: #f5f7f6;
+  --bg-hover: #ecfff3;
+  --bg-active: #d9ffe7;
 
-  /* Textos */
-  --text-primary: #0f172a;
-  --text-secondary: #475569;
-  --text-muted: #94a3b8;
+  /* Textos (Preto nítido) */
+  --text-primary: #0a0c0b;
+  --text-secondary: #3f4743;
+  --text-muted: #717b76;
 
   /* Bordas */
-  --border-subtle: #e6ecf5;
-  --border-strong: #cbd5e1;
+  --border-subtle: #e7ece9;
+  --border-strong: #cdd5d1;
 
-  /* Acento principal (Indigo moderno) */
-  --accent: #4f46e5;
-  --accent-hover: #4338ca;
-  --accent-light: #6366f1;
-  --accent-soft: #eef2ff;
-  --accent-gradient: linear-gradient(135deg, #4f46e5 0%, #6366f1 100%);
-  --accent-glow: 0 8px 20px -4px rgba(79, 70, 229, .35);
+  /* Acento principal (Verde Neon #01ff5f) */
+  --accent: #01ff5f;
+  --accent-hover: #00e655;
+  --accent-light: #4dff8f;
+  --accent-ink: #046c2e;       /* Verde escuro legível para textos sobre fundo branco */
+  --on-accent: #07120b;        /* Texto preto sobre o botão/aba #01ff5f */
+  --accent-soft: #e6ffef;
+  --accent-ring: rgba(1, 255, 95, 0.24);
+  --accent-gradient: linear-gradient(135deg, #01ff5f 0%, #2aff7a 100%);
+  --accent-glow: 0 10px 24px -6px rgba(1, 255, 95, 0.48);
 
   /* Semânticas */
-  --positive: #059669;
-  --positive-bg: #ecfdf5;
-  --negative: #e11d48;
-  --negative-bg: #fff1f2;
-  --warning: #d97706;
+  --positive: #047835;
+  --positive-bg: #e7ffef;
+  --negative: #dc2626;
+  --negative-bg: #fef2f2;
+  --warning: #b45309;
   --warning-bg: #fffbeb;
 
   /* Dimensões do Layout */
@@ -48,17 +51,18 @@
   --radius-lg: 20px;
   --radius-xl: 24px;
 
-  /* Sombras Suaves */
-  --shadow-xs: 0 2px 10px rgba(15, 23, 42, .04);
-  --shadow-sm: 0 8px 24px -6px rgba(15, 23, 42, .07);
-  --shadow-hover: 0 14px 30px -8px rgba(79, 70, 229, .14);
-  --shadow-drawer: 0 20px 50px rgba(15, 23, 42, .18);
+  /* Sombras Apple em camadas */
+  --shadow-xs: 0 1px 2px rgba(10, 12, 11, 0.04), 0 4px 12px -2px rgba(10, 12, 11, 0.04);
+  --shadow-sm: 0 2px 6px rgba(10, 12, 11, 0.04), 0 12px 28px -8px rgba(10, 12, 11, 0.07);
+  --shadow-hover: 0 8px 24px -6px rgba(10, 12, 11, 0.09), 0 12px 30px -10px rgba(1, 255, 95, 0.22);
+  --shadow-drawer: 0 24px 60px rgba(10, 12, 11, 0.16);
 
-  /* Curvas de Animação */
-  --ease-smooth: cubic-bezier(.22, 1, .36, 1);
-  --ease-spring: cubic-bezier(.34, 1.56, .64, 1);
+  /* Curvas de Física Apple */
+  --ease-smooth: cubic-bezier(0.22, 1, 0.36, 1);
+  --ease-spring: cubic-bezier(0.34, 1.56, 0.64, 1);
+  --ease-tactile: cubic-bezier(0.2, 0.9, 0.3, 1.15);
 
   /* Tipografia */
-  --font-sans: 'Inter', system-ui, -apple-system, sans-serif;
+  --font-sans: 'Inter', system-ui, -apple-system, BlinkMacSystemFont, sans-serif;
   --font-display: 'Plus Jakarta Sans', 'Inter', system-ui, sans-serif;
 }
