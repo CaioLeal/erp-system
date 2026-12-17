@@ -1,0 +1,200 @@
+/* ==========================================================================
+   PRODUTOS — KPIS, TAGS DE SKU, ABAS DO MODAL E PAINEL DE MARGEM
+   ========================================================================== */
+
+.prod-kpis {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 12px;
+  margin-bottom: 16px;
+}
+
+.prod-name-cell {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  flex-wrap: wrap;
+}
+
+.sku-tag {
+  display: inline-block;
+  padding: 2px 8px;
+  border-radius: 6px;
+  font-family: var(--font-display);
+  font-size: 10.5px;
+  font-weight: 700;
+  letter-spacing: .04em;
+  background: var(--bg-card-subtle);
+  border: 1px solid var(--border-strong);
+  color: var(--text-secondary);
+}
+
+.prod-cond-pill {
+  font-size: 11px;
+  font-weight: 600;
+  color: var(--text-muted);
+  padding-left: 4px;
+}
+
+.prod-row-inactive {
+  opacity: .58;
+}
+
+.prod-row-inactive:hover {
+  opacity: .92;
+}
+
+/* ==========================================================================
+   MODAL DE PRODUTO — ABAS ESTILO BLING + ANIMAÇÃO DE TRANSIÇÃO
+   ========================================================================== */
+
+.prod-modal-card {
+  max-width: 720px;
+}
+
+.prod-modal-sub {
+  font-size: 12.5px;
+  color: var(--text-muted);
+  margin-top: 2px;
+}
+
+.prod-tabs {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 6px;
+  padding: 5px;
+  margin-bottom: 18px;
+  border-radius: var(--radius-md);
+  background: var(--bg-card-subtle);
+  border: 1px solid var(--border-subtle);
+}
+
+.prod-tab {
+  border: none;
+  background: transparent;
+  padding: 9px 10px;
+  border-radius: var(--radius-sm);
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  font-size: 12px;
+  font-weight: 600;
+  color: var(--text-secondary);
+  cursor: pointer;
+  transition:
+    background .22s var(--ease-smooth),
+    color .2s ease,
+    transform .24s var(--ease-spring),
+    box-shadow .22s ease;
+}
+
+.prod-tab .material-symbols-rounded {
+  font-size: 17px;
+  transition: transform .26s var(--ease-spring);
+}
+
+.prod-tab:hover {
+  color: var(--text-primary);
+  background: var(--bg-card);
+}
+
+.prod-tab:hover .material-symbols-rounded {
+  transform: scale(1.12);
+}
+
+.prod-tab:active {
+  transform: scale(.96);
+}
+
+.prod-tab.active {
+  background: var(--accent-gradient);
+  color: var(--on-accent);
+  font-weight: 700;
+  box-shadow: 0 6px 16px -4px rgba(1, 255, 95, .48);
+}
+
+.prod-tab-panel {
+  display: none;
+}
+
+.prod-tab-panel.active {
+  display: block;
+  animation: viewAppleEnter .3s var(--ease-smooth) both;
+}
+
+/* ==========================================================================
+   PAINEL DE MARGEM AO VIVO & DIMENSÕES
+   ========================================================================== */
+
+.prod-margin-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 12px;
+  margin-top: 16px;
+}
+
+.prod-margin-card {
+  padding: 14px 16px;
+  border-radius: var(--radius-md);
+  background: linear-gradient(135deg, #f8fffb 0%, #eafff1 100%);
+  border: 1px solid rgba(1, 255, 95, .42);
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+}
+
+.prod-margin-card span {
+  font-size: 11px;
+  font-weight: 700;
+  text-transform: uppercase;
+  letter-spacing: .04em;
+  color: var(--text-secondary);
+}
+
+.prod-margin-card strong {
+  font-family: var(--font-display);
+  font-size: 19px;
+  font-weight: 800;
+  letter-spacing: -.02em;
+}
+
+.prod-margin-card small {
+  font-size: 11.5px;
+  font-weight: 600;
+  color: var(--text-muted);
+}
+
+.prod-dim-row {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 8px;
+}
+
+/* ==========================================================================
+   MEDIA QUERY — NOTEBOOKS & TABLETS (<= 1120PX)
+   ========================================================================== */
+
+@media (max-width: 1120px) {
+  .prod-kpis {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+
+/* ==========================================================================
+   MEDIA QUERY — MOBILE (<= 640PX)
+   ========================================================================== */
+
+@media (max-width: 640px) {
+  .prod-kpis {
+    grid-template-columns: 1fr;
+  }
+
+  .prod-tabs {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+
+  .prod-margin-grid {
+    grid-template-columns: 1fr;
+  }
+}

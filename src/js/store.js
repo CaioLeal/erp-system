@@ -10,6 +10,7 @@ const STORAGE_KEY = 'alho_nobre_erp_v1';
 const defaultState = {
   clientes: [],
   fornecedores: [],
+  vendedores: [],
   produtos: [
     { id: 'prod-200g', nome: 'Alho Nobre 200g', peso: '200g', custo: 0, precoDireto: 0, precoApp: 0, estoque: 0 },
     { id: 'prod-250g', nome: 'Alho Nobre 250g (Pote 240ml)', peso: '250g', custo: 0, precoDireto: 0, precoApp: 0, estoque: 0 },

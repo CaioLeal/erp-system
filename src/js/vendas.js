@@ -1,10 +1,13 @@
 /* ==========================================================================
-   PEDIDOS DE VENDA — PREVISÃO DE ENTREGA/PAGAMENTO E INTEGRAÇÃO FINANCEIRA
+   PEDIDOS DE VENDA — VENDEDORES, COMISSÃO, PDF E INTEGRAÇÃO FINANCEIRA
    ========================================================================== */
 
 import { db, saveState, uid, formatBRL } from './store.js';
 import { attachAutocomplete, attachMoneyMask, parseMoney } from './masks.js';
 import { esc } from './security.js';
+import { exportVendaPDF } from './pdf.js';
+import { uiConfirm } from './dialogs.js';
+import './datepicker.js';
 
 let searchTerm = '';
 let filterCanal = 'todos';
@@ -47,6 +50,7 @@ export function renderVendas() {
     const q = searchTerm.toLowerCase();
     const matchText =
       (v.clienteNome || '').toLowerCase().includes(q) ||
+      (v.vendedorNome || '').toLowerCase().includes(q) ||
       (v.numero || '').toLowerCase().includes(q);
     const matchCanal = filterCanal === 'todos' || v.canal === filterCanal;
     const matchStatus = filterStatus === 'todos' || v.status === filterStatus;
@@ -59,7 +63,7 @@ export function renderVendas() {
     <header class="page-header">
       <div>
         <h1>Pedidos de Venda</h1>
-        <p class="subtitle">Encomendas, previsões de entrega e lançamentos automáticos em A Receber.</p>
+        <p class="subtitle">Encomendas, previsões de entrega, vendedores, PDF e lançamentos em A Receber.</p>
       </div>
       <button class="btn-primary" id="btn-nova-venda">+ Novo pedido</button>
     </header>
@@ -67,7 +71,7 @@ export function renderVendas() {
     <div class="section-toolbar">
       <div class="search-box">
         <span class="material-symbols-rounded">search</span>
-        <input type="text" id="search-vendas" placeholder="Buscar por cliente ou nº do pedido..." value="${esc(searchTerm)}" />
+        <input type="text" id="search-vendas" placeholder="Buscar por cliente, vendedor ou nº do pedido..." value="${esc(searchTerm)}" />
       </div>
       <div class="toolbar-filters">
         <select class="filter-select" id="filter-canal">
@@ -100,7 +104,7 @@ export function renderVendas() {
           <thead>
             <tr>
               <th>Pedido / Datas</th>
-              <th>Cliente</th>
+              <th>Cliente / Vendedor</th>
               <th>Canal</th>
               <th>Bruto / Líquido</th>
               <th>Entrega / Financeiro</th>
@@ -124,12 +128,18 @@ export function renderVendas() {
                     </td>
                     <td>
                       <div class="cell-main">${esc(v.clienteNome || 'Cliente avulso')}</div>
-                      <div class="cell-sub">${v.itens?.length || 0} item(ns) • ${esc(v.pagamento || 'PIX')}</div>
+                      <div class="cell-sub">
+                        ${v.itens?.length || 0} item(ns) • ${esc(v.pagamento || 'PIX')}
+                        ${v.vendedorNome ? ` • Vend: <strong>${esc(v.vendedorNome)}</strong>` : ''}
+                      </div>
                     </td>
                     <td><span class="badge">${esc(v.canal)}</span></td>
                     <td>
                       <div class="cell-main text-positive">${formatBRL(v.liquido)}</div>
-                      <div class="cell-sub">Bruto: ${formatBRL(v.bruto)}</div>
+                      <div class="cell-sub">
+                        Bruto: ${formatBRL(v.bruto)}
+                        ${Number(v.comissao) > 0 ? ` • Com: ${formatBRL(v.comissao)}` : ''}
+                      </div>
                     </td>
                     <td>
                       <div class="status-stack">
@@ -139,6 +149,9 @@ export function renderVendas() {
                     </td>
                     <td>
                       <div class="row-actions">
+                        <button class="icon-btn" data-pdf-venda="${esc(v.id)}" title="Exportar PDF">
+                          <span class="material-symbols-rounded">picture_as_pdf</span>
+                        </button>
                         <button class="icon-btn" data-copy-venda="${esc(v.id)}" title="Duplicar pedido">
                           <span class="material-symbols-rounded">content_copy</span>
                         </button>
@@ -187,6 +200,13 @@ export function renderVendas() {
     renderVendas();
   });
 
+  container.querySelectorAll('[data-pdf-venda]').forEach((btn) => {
+    btn.addEventListener('click', () => {
+      const venda = db.vendas.find((v) => v.id === btn.dataset.pdfVenda);
+      if (venda) exportVendaPDF(venda);
+    });
+  });
+
   container.querySelectorAll('[data-copy-venda]').forEach((btn) => {
     btn.addEventListener('click', () => {
       const venda = db.vendas.find((v) => v.id === btn.dataset.copyVenda);
@@ -202,8 +222,14 @@ export function renderVendas() {
   });
 
   container.querySelectorAll('[data-del-venda]').forEach((btn) => {
-    btn.addEventListener('click', () => {
-      if (!confirm('Excluir este pedido de venda?')) return;
+    btn.addEventListener('click', async () => {
+      const ok = await uiConfirm({
+        title: 'Excluir pedido de venda',
+        message: 'Tem certeza que deseja excluir este pedido?',
+        confirmText: 'Excluir',
+        danger: true,
+      });
+      if (!ok) return;
       db.vendas = db.vendas.filter((v) => v.id !== btn.dataset.delVenda);
       saveState();
       renderVendas();
@@ -245,6 +271,10 @@ export function openVendaModal(venda = null, isCopy = false) {
   let descontoTipo = venda?.descontoTipo || 'R$';
   let taxaTipo = venda?.taxaTipo || 'R$';
   let taxaCartaoTipo = venda?.taxaCartaoTipo || '%';
+  let comissaoTipo = venda?.comissaoTipo || '%';
+  let selectedClienteId = venda?.clienteId || '';
+  let selectedVendedorId = venda?.vendedorId || '';
+
   const statusInicial = !isCopy && venda?.status ? venda.status : 'aberto';
   const payInicial = !isCopy && venda ? getVendaPayStatus(venda) : 'pendente';
 
@@ -252,6 +282,7 @@ export function openVendaModal(venda = null, isCopy = false) {
   const dataPrevEntregaIni = !isCopy && venda ? (venda.dataPrevisaoEntrega || venda.dataEntrega || venda.data || hoje) : hoje;
   const dataEntregaIni = !isCopy && venda?.dataEntrega ? venda.dataEntrega : '';
   const dataPrevPagIni = !isCopy && venda ? (venda.dataPrevisaoPagamento || venda.dataPrevisaoEntrega || venda.data || hoje) : hoje;
+  const temVendedorIni = Boolean(venda?.vendedorNome);
 
   const backdrop = document.createElement('div');
   backdrop.className = 'modal-backdrop';
@@ -263,9 +294,24 @@ export function openVendaModal(venda = null, isCopy = false) {
       </div>
       <form id="form-venda">
         <div class="form-grid">
-          <div class="form-field full">
+          <div class="form-field">
             <label>Cliente *</label>
             <input name="clienteNome" id="venda-cliente-input" autocomplete="off" value="${esc(venda?.clienteNome || '')}" placeholder="Digite nome ou apelido..." required />
+          </div>
+          <div class="form-field">
+            <label>Vendedor (opcional)</label>
+            <input name="vendedorNome" id="venda-vendedor-input" autocomplete="off" value="${esc(venda?.vendedorNome || '')}" placeholder="Deixe vazio se venda própria..." />
+          </div>
+
+          <div class="form-field full" id="field-comissao" style="${temVendedorIni ? '' : 'display:none;'}">
+            <label>Comissão do vendedor (% sobre o líquido ou valor fixo R$)</label>
+            <div class="input-toggle-group">
+              <input id="venda-comissao" type="text" value="${venda?.comissaoValor ?? 0}" />
+              <div class="unit-toggle" id="toggle-comissao">
+                <button type="button" data-unit="%" class="${comissaoTipo === '%' ? 'active' : ''}">%</button>
+                <button type="button" data-unit="R$" class="${comissaoTipo === 'R$' ? 'active' : ''}">R$</button>
+              </div>
+            </div>
           </div>
 
           <div class="form-field">
@@ -363,7 +409,11 @@ export function openVendaModal(venda = null, isCopy = false) {
 
         <div class="order-summary">
           <div><span>Subtotal</span><strong id="sum-bruto">R$ 0,00</strong></div>
-          <div><span>Desconto + Taxa</span><strong class="text-negative" id="sum-deducoes">R$ 0,00</strong></div>
+          <div>
+            <span>Desconto + Taxas</span>
+            <strong class="text-negative" id="sum-deducoes">R$ 0,00</strong>
+            <small id="sum-comissao" style="display:block; font-size:11px; color:var(--text-secondary); margin-top:2px;"></small>
+          </div>
           <div>
             <span>Líquido recebido</span>
             <strong class="text-positive" id="sum-liquido">R$ 0,00</strong>
@@ -372,6 +422,14 @@ export function openVendaModal(venda = null, isCopy = false) {
         </div>
 
         <div class="modal-footer">
+          ${
+            venda && !isCopy
+              ? `<button type="button" class="btn-secondary" id="btn-modal-pdf" style="margin-right:auto;">
+                   <span class="material-symbols-rounded">picture_as_pdf</span>
+                   Exportar PDF
+                 </button>`
+              : ''
+          }
           <button type="button" class="btn-secondary" id="cancel-modal">Cancelar</button>
           <button type="submit" class="btn-primary">Salvar pedido</button>
         </div>
@@ -384,9 +442,13 @@ export function openVendaModal(venda = null, isCopy = false) {
   backdrop.querySelector('#close-modal').addEventListener('click', close);
   backdrop.querySelector('#cancel-modal').addEventListener('click', close);
   backdrop.addEventListener('click', (e) => { if (e.target === backdrop) close(); });
+  backdrop.querySelector('#btn-modal-pdf')?.addEventListener('click', () => exportVendaPDF(venda));
 
   const canalSelect = backdrop.querySelector('#venda-canal');
   const clienteInput = backdrop.querySelector('#venda-cliente-input');
+  const vendedorInput = backdrop.querySelector('#venda-vendedor-input');
+  const fieldComissao = backdrop.querySelector('#field-comissao');
+  const comissaoInput = backdrop.querySelector('#venda-comissao');
   const descontoInput = backdrop.querySelector('#venda-desconto');
   const taxaInput = backdrop.querySelector('#venda-taxa');
   const pagamentoSelect = backdrop.querySelector('select[name="pagamento"]');
@@ -395,6 +457,26 @@ export function openVendaModal(venda = null, isCopy = false) {
   const statusSelect = backdrop.querySelector('#venda-status-select');
   const dataEntregaInput = backdrop.querySelector('#venda-data-entrega');
   const itensListEl = backdrop.querySelector('#venda-itens-list');
+
+  // Mostra/esconde o campo de comissão conforme há vendedor preenchido
+  const syncComissaoVisibility = () => {
+    const hasVend = vendedorInput.value.trim().length > 0;
+    fieldComissao.style.display = hasVend ? '' : 'none';
+    if (!hasVend) {
+      selectedVendedorId = '';
+      comissaoInput.value = comissaoTipo === 'R$' ? formatBRL(0) : '0%';
+    }
+    updateSummary();
+  };
+
+  vendedorInput.addEventListener('input', () => {
+    selectedVendedorId = '';
+    syncComissaoVisibility();
+  });
+
+  clienteInput.addEventListener('input', () => {
+    selectedClienteId = '';
+  });
 
   // Se mudar para Entregue e data de entrega estiver vazia, preenche com hoje
   statusSelect.addEventListener('change', () => {
@@ -410,15 +492,49 @@ export function openVendaModal(venda = null, isCopy = false) {
     updateSummary();
   });
 
+  // Autocomplete de Clientes
   attachAutocomplete(
     clienteInput,
     () =>
       db.clientes.map((c) => ({
+        id: c.id,
         label: c.apelido ? `${c.nome} (${c.apelido})` : c.nome,
         sub: `${c.canal || 'Direto'} • ${c.telefone || ''}`,
         canal: c.canal,
       })),
-    (chosen) => { if (chosen.canal) canalSelect.value = chosen.canal; }
+    (chosen) => {
+      selectedClienteId = chosen.id || '';
+      if (chosen.canal) canalSelect.value = chosen.canal;
+    }
+  );
+
+  // Autocomplete de Vendedores (já preenche a comissão padrão!)
+  attachAutocomplete(
+    vendedorInput,
+    () =>
+      (Array.isArray(db.vendedores) ? db.vendedores : [])
+        .filter((v) => v.ativo !== false)
+        .map((v) => ({
+          id: v.id,
+          label: v.apelido ? `${v.nome} (${v.apelido})` : v.nome,
+          sub:
+            Number(v.comissaoValor) > 0
+              ? `Comissão padrão: ${v.comissaoTipo === 'R$' ? formatBRL(v.comissaoValor) : `${v.comissaoValor}%`}`
+              : (v.telefone || 'Sem comissão padrão'),
+          comissaoTipo: v.comissaoTipo || '%',
+          comissaoValor: Number(v.comissaoValor) || 0,
+        })),
+    (chosen) => {
+      selectedVendedorId = chosen.id || '';
+      comissaoTipo = chosen.comissaoTipo || '%';
+      const wrap = backdrop.querySelector('#toggle-comissao');
+      wrap?.querySelectorAll('button').forEach((b) => {
+        b.classList.toggle('active', b.dataset.unit === comissaoTipo);
+      });
+      comissaoInput.value = comissaoTipo === 'R$' ? formatBRL(chosen.comissaoValor) : `${chosen.comissaoValor}%`;
+      fieldComissao.style.display = '';
+      updateSummary();
+    }
   );
 
   function calcTotals() {
@@ -435,7 +551,14 @@ export function openVendaModal(venda = null, isCopy = false) {
       ? (taxaCartaoTipo === '%' ? (baseAposDesc * taxaCartaoVal) / 100 : taxaCartaoVal)
       : 0;
     const liquido = Math.max(0, baseAposDesc - taxa - taxaCartao);
-    const lucroEstimado = liquido - custoTotal;
+
+    const hasVend = vendedorInput.value.trim().length > 0;
+    const comissaoVal = hasVend ? parseMoney(comissaoInput.value) : 0;
+    const comissao = hasVend
+      ? (comissaoTipo === '%' ? (liquido * comissaoVal) / 100 : comissaoVal)
+      : 0;
+
+    const lucroEstimado = liquido - custoTotal - comissao;
     return {
       bruto,
       custoTotal,
@@ -446,6 +569,8 @@ export function openVendaModal(venda = null, isCopy = false) {
       taxaValor: taxaVal,
       taxaCartao,
       taxaCartaoValor: taxaCartaoVal,
+      comissao,
+      comissaoValor: comissaoVal,
       liquido,
     };
   }
@@ -455,9 +580,18 @@ export function openVendaModal(venda = null, isCopy = false) {
     backdrop.querySelector('#sum-bruto').textContent = formatBRL(t.bruto);
     backdrop.querySelector('#sum-deducoes').textContent = formatBRL(t.desconto + t.taxa + t.taxaCartao);
     backdrop.querySelector('#sum-liquido').textContent = formatBRL(t.liquido);
+
+    const comEl = backdrop.querySelector('#sum-comissao');
+    if (comEl) {
+      comEl.textContent = t.comissao > 0 ? `Comissão vendedor: ${formatBRL(t.comissao)}` : '';
+    }
+
     const lucroEl = backdrop.querySelector('#sum-lucro');
     if (lucroEl) {
-      lucroEl.textContent = t.custoTotal > 0 ? `Custo: ${formatBRL(t.custoTotal)} • Lucro: ${formatBRL(t.lucroEstimado)}` : '';
+      lucroEl.textContent =
+        t.custoTotal > 0 || t.comissao > 0
+          ? `Custo: ${formatBRL(t.custoTotal)} • Lucro: ${formatBRL(t.lucroEstimado)}`
+          : '';
     }
   }
 
@@ -490,6 +624,7 @@ export function openVendaModal(venda = null, isCopy = false) {
   setupToggle('#toggle-desconto', descontoInput, () => descontoTipo, (v) => { descontoTipo = v; });
   setupToggle('#toggle-taxa', taxaInput, () => taxaTipo, (v) => { taxaTipo = v; });
   setupToggle('#toggle-taxa-cartao', taxaCartaoInput, () => taxaCartaoTipo, (v) => { taxaCartaoTipo = v; });
+  setupToggle('#toggle-comissao', comissaoInput, () => comissaoTipo, (v) => { comissaoTipo = v; });
 
   function renderItens() {
     itensListEl.innerHTML = itens
@@ -567,8 +702,16 @@ export function openVendaModal(venda = null, isCopy = false) {
       ? (venda && !isCopy && venda.dataPagamento ? venda.dataPagamento : (raw.dataPrevisaoPagamento || raw.data || hoje))
       : '';
 
+    const vendNome = (raw.vendedorNome || '').trim();
+
     const payload = {
+      clienteId: selectedClienteId,
       clienteNome: raw.clienteNome.trim(),
+      vendedorId: vendNome ? selectedVendedorId : '',
+      vendedorNome: vendNome,
+      comissaoTipo: vendNome ? comissaoTipo : '%',
+      comissaoValor: vendNome ? t.comissaoValor : 0,
+      comissao: vendNome ? t.comissao : 0,
       data: raw.data,
       dataPrevisaoEntrega: raw.dataPrevisaoEntrega || raw.data,
       dataEntrega: raw.dataEntrega || '',

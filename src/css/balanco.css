@@ -1,5 +1,5 @@
 /* ==========================================================================
-   BALANÇO & DESPESAS — BENTO COMPACTO, RANKINGS E ANIMAÇÕES EM CASCATA
+   BALANÇO & DESPESAS — CABEÇALHO E TOOLBAR
    ========================================================================== */
 
 .balanco-header-compact {
@@ -9,6 +9,10 @@
 .balanco-toolbar-compact {
   margin-bottom: 14px;
 }
+
+/* ==========================================================================
+   KPIS COMPACTOS (6 COLUNAS)
+   ========================================================================== */
 
 .balanco-kpis-6 {
   display: grid;
@@ -28,19 +32,19 @@
   display: flex;
   flex-direction: column;
   gap: 3px;
-  animation: viewAppleEnter 0.42s var(--ease-smooth) both;
+  animation: viewAppleEnter .42s var(--ease-smooth) both;
   transition:
-    transform 0.28s var(--ease-spring),
-    box-shadow 0.26s ease,
-    border-color 0.24s ease;
+    transform .28s var(--ease-spring),
+    box-shadow .26s ease,
+    border-color .24s ease;
 }
 
-.balanco-kpi-card:nth-child(1) { animation-delay: 0.02s; }
-.balanco-kpi-card:nth-child(2) { animation-delay: 0.06s; }
-.balanco-kpi-card:nth-child(3) { animation-delay: 0.10s; }
-.balanco-kpi-card:nth-child(4) { animation-delay: 0.14s; }
-.balanco-kpi-card:nth-child(5) { animation-delay: 0.18s; }
-.balanco-kpi-card:nth-child(6) { animation-delay: 0.22s; }
+.balanco-kpi-card:nth-child(1) { animation-delay: .02s; }
+.balanco-kpi-card:nth-child(2) { animation-delay: .06s; }
+.balanco-kpi-card:nth-child(3) { animation-delay: .10s; }
+.balanco-kpi-card:nth-child(4) { animation-delay: .14s; }
+.balanco-kpi-card:nth-child(5) { animation-delay: .18s; }
+.balanco-kpi-card:nth-child(6) { animation-delay: .22s; }
 
 .balanco-kpi-card:hover {
   transform: translate3d(0, -3px, 0);
@@ -49,10 +53,10 @@
 }
 
 .balanco-kpi-card span {
-  font-size: 10.5px;
+  font-size: 11px;
   font-weight: 700;
   text-transform: uppercase;
-  letter-spacing: 0.04em;
+  letter-spacing: .04em;
   color: var(--text-muted);
 }
 
@@ -60,7 +64,7 @@
   font-family: var(--font-display);
   font-size: 18px;
   font-weight: 800;
-  letter-spacing: -0.03em;
+  letter-spacing: -.03em;
   color: var(--text-primary);
 }
 
@@ -72,7 +76,10 @@
   color: var(--text-muted);
 }
 
-/* Bento Grid 3 colunas no desktop */
+/* ==========================================================================
+   BENTO GRID — GRÁFICO DE GASTOS E RANKINGS
+   ========================================================================== */
+
 .balanco-bento {
   display: grid;
   grid-template-columns: repeat(3, minmax(0, 1fr));
@@ -83,64 +90,83 @@
   padding: 16px 18px;
   display: flex;
   flex-direction: column;
-  animation: viewAppleEnter 0.48s var(--ease-smooth) both;
+  animation: viewAppleEnter .48s var(--ease-smooth) both;
 }
 
-.balanco-card-compact:nth-child(1) { animation-delay: 0.12s; }
-.balanco-card-compact:nth-child(2) { animation-delay: 0.18s; }
-.balanco-card-compact:nth-child(3) { animation-delay: 0.24s; }
+.balanco-card-compact:nth-child(1) { animation-delay: .12s; }
+.balanco-card-compact:nth-child(2) { animation-delay: .18s; }
+.balanco-card-compact:nth-child(3) { animation-delay: .24s; }
 
 .pie-canvas-wrap.compact {
   position: relative;
-  height: 235px;
-  display: flex;
-  align-items: center;
-  justify-content: center;
+  display: block;
+  width: 100%;
+  height: 270px;
 }
+
+/* ==========================================================================
+   LISTA DE RANKINGS (TOP COMPRADORES & PRODUTOS)
+   ========================================================================== */
 
 .rank-list {
   display: flex;
   flex-direction: column;
-  gap: 7px;
-  max-height: 245px;
+  gap: 8px;
+  max-height: 275px;
   overflow-y: auto;
-  padding-right: 2px;
+  padding-right: 4px;
 }
 
 .rank-item {
+  flex-shrink: 0;
   display: flex;
   align-items: center;
   justify-content: space-between;
-  gap: 8px;
-  padding: 8px 10px;
+  gap: 10px;
+  padding: 9px 11px;
   border-radius: var(--radius-sm);
   background: var(--bg-card-subtle);
   border: 1px solid var(--border-subtle);
-  animation: rowSlideIn 0.34s var(--ease-smooth) both;
+  animation: rowSlideIn .34s var(--ease-smooth) both;
   transition:
-    transform 0.24s var(--ease-spring),
-    border-color 0.2s ease,
-    background 0.2s ease,
-    box-shadow 0.22s ease;
+    transform .24s var(--ease-spring),
+    border-color .2s ease,
+    background .2s ease,
+    box-shadow .22s ease;
 }
 
 .rank-item:hover {
   transform: translate3d(4px, 0, 0);
   background: var(--bg-card);
   border-color: var(--accent);
-  box-shadow: 0 4px 14px -6px rgba(1, 255, 95, 0.35);
+  box-shadow: 0 4px 14px -6px rgba(1, 255, 95, .35);
+}
+
+.rank-item > strong {
+  flex-shrink: 0;
+  white-space: nowrap;
+  font-size: 13px;
 }
 
 .rank-left {
   display: flex;
   align-items: center;
-  gap: 9px;
+  gap: 10px;
+  min-width: 0;
+  flex: 1;
+}
+
+.rank-left > div {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
   min-width: 0;
 }
 
 .rank-left strong {
   display: block;
   font-size: 12.5px;
+  line-height: 1.25;
   color: var(--text-primary);
   white-space: nowrap;
   overflow: hidden;
@@ -148,7 +174,9 @@
 }
 
 .rank-left small {
+  display: block;
   font-size: 11px;
+  line-height: 1.2;
   color: var(--text-muted);
 }
 
@@ -158,7 +186,7 @@
   border-radius: 8px;
   background: var(--accent-soft);
   color: var(--text-primary);
-  border: 1px solid rgba(1, 255, 95, 0.45);
+  border: 1px solid rgba(1, 255, 95, .45);
   font-family: var(--font-display);
   font-size: 11px;
   font-weight: 800;
@@ -166,7 +194,7 @@
   align-items: center;
   justify-content: center;
   flex-shrink: 0;
-  transition: transform 0.24s var(--ease-spring), background 0.2s ease;
+  transition: transform .24s var(--ease-spring), background .2s ease;
 }
 
 .rank-item:hover .rank-pos {
@@ -174,6 +202,123 @@
   color: var(--on-accent);
   transform: scale(1.12) rotate(-6deg);
 }
+
+/* ==========================================================================
+   GRÁFICO DE EVOLUÇÃO — LUCROS VS. GASTOS NO PERÍODO
+   ========================================================================== */
+
+.balanco-flow-card {
+  margin-top: 14px;
+  padding: 18px 20px;
+  animation: viewAppleEnter .52s var(--ease-smooth) .28s both;
+}
+
+.balanco-flow-header {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 14px;
+  margin-bottom: 14px;
+  flex-wrap: wrap;
+}
+
+.balanco-flow-header .card-title {
+  margin-bottom: 2px;
+}
+
+.balanco-flow-sub {
+  font-size: 12px;
+  color: var(--text-muted);
+}
+
+.balanco-flow-controls {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  flex-wrap: wrap;
+}
+
+.balanco-flow-legend {
+  display: inline-flex;
+  align-items: center;
+  gap: 12px;
+}
+
+.flow-legend-item {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  font-size: 12px;
+  font-weight: 600;
+  color: var(--text-secondary);
+}
+
+.flow-dot {
+  width: 9px;
+  height: 9px;
+  border-radius: 50%;
+  display: inline-block;
+}
+
+.flow-dot-lucro {
+  background: #01ff5f;
+  border: 2px solid #0a0c0b;
+}
+
+.flow-dot-gasto {
+  background: #dc2626;
+}
+
+.balanco-mode-toggle {
+  display: inline-flex;
+  gap: 4px;
+  padding: 4px;
+  border-radius: var(--radius-md);
+  background: var(--bg-card-subtle);
+  border: 1px solid var(--border-subtle);
+}
+
+.balanco-mode-toggle button {
+  border: none;
+  background: transparent;
+  padding: 6px 12px;
+  border-radius: var(--radius-sm);
+  font-size: 12px;
+  font-weight: 600;
+  color: var(--text-secondary);
+  cursor: pointer;
+  transition:
+    background .2s ease,
+    color .2s ease,
+    transform .24s var(--ease-spring),
+    box-shadow .22s ease;
+}
+
+.balanco-mode-toggle button:hover {
+  color: var(--text-primary);
+}
+
+.balanco-mode-toggle button:active {
+  transform: scale(.94);
+}
+
+.balanco-mode-toggle button.active {
+  background: var(--accent-gradient);
+  color: var(--on-accent);
+  font-weight: 700;
+  box-shadow: 0 5px 14px -4px rgba(1, 255, 95, .48);
+}
+
+.flow-canvas-wrap {
+  position: relative;
+  display: block;
+  width: 100%;
+  height: 245px;
+}
+
+/* ==========================================================================
+   MEDIA QUERY — MONITORES MENORES (<= 1500PX)
+   ========================================================================== */
 
 @media (max-width: 1500px) {
   .balanco-kpis-6 {
@@ -183,7 +328,15 @@
   .balanco-bento {
     grid-template-columns: repeat(2, minmax(0, 1fr));
   }
+
+  .flow-canvas-wrap {
+    height: 225px;
+  }
 }
+
+/* ==========================================================================
+   MEDIA QUERY — NOTEBOOKS & TABLETS (<= 1120PX)
+   ========================================================================== */
 
 @media (max-width: 1120px) {
   .balanco-kpis-6 {
@@ -193,10 +346,31 @@
   .balanco-bento {
     grid-template-columns: 1fr;
   }
+
+  .flow-canvas-wrap {
+    height: 215px;
+  }
 }
+
+/* ==========================================================================
+   MEDIA QUERY — MOBILE (<= 560PX)
+   ========================================================================== */
 
 @media (max-width: 560px) {
   .balanco-kpis-6 {
     grid-template-columns: 1fr;
+  }
+
+  .balanco-flow-card {
+    padding: 15px 14px;
+  }
+
+  .balanco-flow-controls {
+    width: 100%;
+    justify-content: space-between;
+  }
+
+  .flow-canvas-wrap {
+    height: 205px;
   }
 }

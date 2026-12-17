@@ -1,10 +1,13 @@
 /* ==========================================================================
-   PEDIDOS DE COMPRA — PREVISÃO DE ENTREGA/PAGAMENTO E INTEGRAÇÃO FINANCEIRA
+   PEDIDOS DE COMPRA — PDF, PREVISÃO DE ENTREGA/PAGAMENTO, FINANCEIRO E DIALOGS
    ========================================================================== */
 
 import { db, saveState, uid, formatBRL, getCategorias, addCategoriaOuSub } from './store.js';
 import { attachAutocomplete, attachMoneyMask, parseMoney } from './masks.js';
 import { esc } from './security.js';
+import { exportCompraPDF } from './pdf.js';
+import { uiConfirm, uiPrompt } from './dialogs.js';
+import './datepicker.js';
 
 let searchTerm = '';
 let filterPay = 'todos';
@@ -43,6 +46,7 @@ export function renderCompras() {
     const matchText =
       (c.fornecedorNome || '').toLowerCase().includes(q) ||
       (c.descricao || '').toLowerCase().includes(q) ||
+      (c.numero || '').toLowerCase().includes(q) ||
       (c.categoria || '').toLowerCase().includes(q);
     const payStatus = getCompraPayStatus(c);
     const matchPay = filterPay === 'todos' || payStatus === filterPay;
@@ -53,7 +57,7 @@ export function renderCompras() {
     <header class="page-header">
       <div>
         <h1>Pedidos de Compra</h1>
-        <p class="subtitle">Compras de insumos, previsões de entrega e lançamentos em A Pagar.</p>
+        <p class="subtitle">Compras de insumos, previsões de entrega, PDF e lançamentos em A Pagar.</p>
       </div>
       <button class="btn-primary" id="btn-nova-compra">+ Novo pedido de compra</button>
     </header>
@@ -61,7 +65,7 @@ export function renderCompras() {
     <div class="section-toolbar">
       <div class="search-box">
         <span class="material-symbols-rounded">search</span>
-        <input type="text" id="search-compras" placeholder="Buscar por fornecedor, item ou categoria..." value="${esc(searchTerm)}" />
+        <input type="text" id="search-compras" placeholder="Buscar por fornecedor, item, nº ou categoria..." value="${esc(searchTerm)}" />
       </div>
       <select class="filter-select" id="filter-compra-pay">
         <option value="todos">Todos pagamentos</option>
@@ -79,7 +83,7 @@ export function renderCompras() {
         <table class="erp-table">
           <thead>
             <tr>
-              <th>Datas</th>
+              <th>Pedido / Datas</th>
               <th>Fornecedor / Itens</th>
               <th>Categoria</th>
               <th>Total</th>
@@ -98,7 +102,8 @@ export function renderCompras() {
                 return `
                   <tr>
                     <td>
-                      <div class="cell-main">${formatDateBR(c.data)}</div>
+                      <div class="cell-main">${esc(c.numero || formatDateBR(c.data))}</div>
+                      ${c.numero ? `<div class="cell-sub">Comp: ${formatDateBR(c.data)}</div>` : ''}
                       ${showPrev ? `<div class="cell-sub delivery-date-tag">${c.dataEntrega ? 'Recebido' : 'Prev. Ent'}: ${formatDateBR(c.dataEntrega || prevEnt)}</div>` : ''}
                     </td>
                     <td>
@@ -115,6 +120,9 @@ export function renderCompras() {
                     </td>
                     <td>
                       <div class="row-actions">
+                        <button class="icon-btn" data-pdf-compra="${esc(c.id)}" title="Exportar PDF">
+                          <span class="material-symbols-rounded">picture_as_pdf</span>
+                        </button>
                         <button class="icon-btn" data-edit-compra="${esc(c.id)}" title="Editar">
                           <span class="material-symbols-rounded">edit</span>
                         </button>
@@ -150,6 +158,13 @@ export function renderCompras() {
     renderCompras();
   });
 
+  container.querySelectorAll('[data-pdf-compra]').forEach((btn) => {
+    btn.addEventListener('click', () => {
+      const compra = db.compras.find((c) => c.id === btn.dataset.pdfCompra);
+      if (compra) exportCompraPDF(compra);
+    });
+  });
+
   container.querySelectorAll('[data-edit-compra]').forEach((btn) => {
     btn.addEventListener('click', () => {
       const compra = db.compras.find((c) => c.id === btn.dataset.editCompra);
@@ -158,8 +173,14 @@ export function renderCompras() {
   });
 
   container.querySelectorAll('[data-del-compra]').forEach((btn) => {
-    btn.addEventListener('click', () => {
-      if (!confirm('Excluir este pedido de compra?')) return;
+    btn.addEventListener('click', async () => {
+      const ok = await uiConfirm({
+        title: 'Excluir pedido de compra',
+        message: 'Tem certeza que deseja excluir este pedido de compra?',
+        confirmText: 'Excluir',
+        danger: true,
+      });
+      if (!ok) return;
       db.compras = db.compras.filter((c) => c.id !== btn.dataset.delCompra);
       saveState();
       renderCompras();
@@ -170,6 +191,7 @@ export function renderCompras() {
 function openCompraModal(compra = null) {
   const hoje = new Date().toISOString().slice(0, 10);
   let descontoTipo = compra?.descontoTipo || 'R$';
+  let selectedFornId = compra?.fornecedorId || '';
   const statusInicial = compra?.status || 'pendente';
   const payInicial = compra ? getCompraPayStatus(compra) : 'pendente';
 
@@ -183,7 +205,7 @@ function openCompraModal(compra = null) {
   backdrop.innerHTML = `
     <div class="modal-card modal-lg">
       <div class="modal-header">
-        <h2>${compra ? 'Editar pedido de compra' : 'Novo pedido de compra'}</h2>
+        <h2>${compra ? `Editar compra ${esc(compra.numero || '')}` : 'Novo pedido de compra'}</h2>
         <button class="icon-btn" id="close-modal"><span class="material-symbols-rounded">close</span></button>
       </div>
       <form id="form-compra">
@@ -216,6 +238,14 @@ function openCompraModal(compra = null) {
             </div>
           </div>
           <div class="form-field">
+            <label>Forma de pagamento</label>
+            <select name="pagamento" id="compra-pagamento">
+              ${['PIX', 'Dinheiro', 'Cartão', 'Boleto']
+                .map((opt) => `<option value="${opt}" ${(compra?.pagamento || 'PIX') === opt ? 'selected' : ''}>${opt}</option>`)
+                .join('')}
+            </select>
+          </div>
+          <div class="form-field full">
             <label>Descrição dos itens *</label>
             <input name="descricao" required value="${esc(compra?.descricao || '')}" placeholder="Ex: 10kg alho + 50 potes" />
           </div>
@@ -256,6 +286,14 @@ function openCompraModal(compra = null) {
         </div>
 
         <div class="modal-footer">
+          ${
+            compra
+              ? `<button type="button" class="btn-secondary" id="btn-modal-compra-pdf" style="margin-right:auto;">
+                   <span class="material-symbols-rounded">picture_as_pdf</span>
+                   Exportar PDF
+                 </button>`
+              : ''
+          }
           <button type="button" class="btn-secondary" id="cancel-modal">Cancelar</button>
           <button type="submit" class="btn-primary">Salvar compra</button>
         </div>
@@ -268,13 +306,19 @@ function openCompraModal(compra = null) {
   backdrop.querySelector('#close-modal').addEventListener('click', close);
   backdrop.querySelector('#cancel-modal').addEventListener('click', close);
   backdrop.addEventListener('click', (e) => { if (e.target === backdrop) close(); });
+  backdrop.querySelector('#btn-modal-compra-pdf')?.addEventListener('click', () => exportCompraPDF(compra));
 
   const fornInput = backdrop.querySelector('#compra-forn-input');
   const catSelect = backdrop.querySelector('#compra-categoria');
+  const pagSelect = backdrop.querySelector('#compra-pagamento');
   const brutoInput = backdrop.querySelector('#compra-bruto');
   const descInput = backdrop.querySelector('#compra-desconto');
   const statusSelect = backdrop.querySelector('#compra-status-select');
   const dataEntregaInput = backdrop.querySelector('#compra-data-entrega');
+
+  fornInput.addEventListener('input', () => {
+    selectedFornId = '';
+  });
 
   statusSelect.addEventListener('change', () => {
     if (statusSelect.value === 'recebido' && !dataEntregaInput.value) {
@@ -293,8 +337,12 @@ function openCompraModal(compra = null) {
   }
   populateCats(compra?.categoria || getCategorias()[0]?.nome || '');
 
-  backdrop.querySelector('#btn-compra-add-cat')?.addEventListener('click', () => {
-    const nova = prompt('Nome da nova categoria:');
+  backdrop.querySelector('#btn-compra-add-cat')?.addEventListener('click', async () => {
+    const nova = await uiPrompt({
+      title: 'Nova categoria',
+      placeholder: 'Ex: Embalagens, Frete...',
+      confirmText: 'Criar',
+    });
     if (!nova || !nova.trim()) return;
     addCategoriaOuSub(nova);
     populateCats(nova.trim());
@@ -304,11 +352,17 @@ function openCompraModal(compra = null) {
     fornInput,
     () =>
       db.fornecedores.map((f) => ({
+        id: f.id,
         label: f.apelido ? `${f.nome} (${f.apelido})` : f.nome,
         sub: f.categoria,
         categoria: f.categoria,
+        pagamento: f.pagamento,
       })),
-    (chosen) => { if (chosen.categoria) catSelect.value = chosen.categoria; }
+    (chosen) => {
+      selectedFornId = chosen.id || '';
+      if (chosen.categoria) catSelect.value = chosen.categoria;
+      if (chosen.pagamento) pagSelect.value = chosen.pagamento;
+    }
   );
 
   function calc() {
@@ -358,8 +412,10 @@ function openCompraModal(compra = null) {
       : '';
 
     const payload = {
+      fornecedorId: selectedFornId,
       fornecedorNome: raw.fornecedorNome.trim(),
       categoria: raw.categoria,
+      pagamento: raw.pagamento,
       data: raw.data,
       dataPrevisaoEntrega: raw.dataPrevisaoEntrega || raw.data,
       dataEntrega: raw.dataEntrega || '',
@@ -378,7 +434,8 @@ function openCompraModal(compra = null) {
     if (compra) {
       Object.assign(compra, payload);
     } else {
-      db.compras.unshift({ id: uid('cmp'), createdAt: new Date().toISOString(), ...payload });
+      const numero = `#C${String(db.compras.length + 1).padStart(4, '0')}`;
+      db.compras.unshift({ id: uid('cmp'), numero, createdAt: new Date().toISOString(), ...payload });
     }
 
     saveState();

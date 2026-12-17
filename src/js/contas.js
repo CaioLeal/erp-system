@@ -7,6 +7,7 @@ import { esc } from './security.js';
 import { renderVendas } from './vendas.js';
 import { renderCompras } from './compras.js';
 import { renderDespesas } from './despesas.js';
+import { uiConfirm } from './dialogs.js';
 
 let activeTab = 'receber'; // 'receber' | 'pagar' | 'baixados'
 let searchTerm = '';
@@ -263,8 +264,14 @@ export function renderContas() {
   });
 
   container.querySelectorAll('[data-estornar-id]').forEach((btn) => {
-    btn.addEventListener('click', () => {
-      if (!confirm('Voltar esta conta para pendente? Ela sairá do Balanço até receber baixa novamente.')) return;
+    btn.addEventListener('click', async () => {
+      const ok = await uiConfirm({
+        title: 'Estornar lançamento',
+        message: 'Voltar esta conta para pendente? Ela sairá do Balanço até receber baixa novamente.',
+        confirmText: 'Estornar',
+        danger: true,
+      });
+      if (!ok) return;
       estornarConta(btn.dataset.estornarOrigem, btn.dataset.estornarId);
     });
   });

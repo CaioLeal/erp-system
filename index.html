@@ -1,9 +1,16 @@
 <!DOCTYPE html>
 <html lang="pt-BR">
 <head>
+  <!-- ==========================================================================
+     META, FAVICON, FONTES E ESTILOS
+     ========================================================================== -->
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>LERP — Gestão Inteligente</title>
+  <title>Lerp — Gestão Inteligente</title>
+
+  <link rel="icon" type="image/svg+xml" href="/img/lerplogo3.svg" />
+  <link rel="apple-touch-icon" href="/img/lerplogo3.svg" />
+
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
   <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Plus+Jakarta+Sans:wght@600;700;800&display=swap" rel="stylesheet" />
@@ -12,24 +19,26 @@
   <link rel="stylesheet" href="src/css/style.css" />
 </head>
 <body class="auth-pending">
-  <!-- Barra superior exclusiva para Tablet/Mobile -->
+  <!-- ==========================================================================
+     MOBILE TOPBAR & OVERLAY DE DRAWERS
+     ========================================================================== -->
   <header class="mobile-topbar">
     <button class="icon-btn" id="btn-open-menu" aria-label="Abrir menu">
       <span class="material-symbols-rounded">menu</span>
     </button>
     <div class="mobile-brand">
-      <span class="brand-mark small">L</span>
-      <span>Leal ERP</span>
+      <img src="/img/lerplogo1.svg" alt="LERP" class="mobile-logo-img" />
     </div>
     <button class="icon-btn" id="btn-open-agenda" aria-label="Abrir agenda">
       <span class="material-symbols-rounded">calendar_month</span>
     </button>
   </header>
 
-  <!-- Overlay para drawers no mobile/tablet -->
   <div class="drawer-overlay" id="drawer-overlay"></div>
 
-  <!-- Bolhas flutuantes para reabrir abas no desktop -->
+  <!-- ==========================================================================
+     BOLHAS FLUTUANTES — REABRIR ABAS NO DESKTOP
+     ========================================================================== -->
   <button class="bubble-reopen bubble-reopen-left" id="btn-reopen-left" title="Abrir menu">
     <span class="material-symbols-rounded">chevron_right</span>
   </button>
@@ -37,20 +46,23 @@
     <span class="material-symbols-rounded">chevron_left</span>
   </button>
 
+  <!-- ==========================================================================
+     APP SHELL — ESTRUTURA PRINCIPAL (3 COLUNAS)
+     ========================================================================== -->
   <div class="app-shell" id="app-shell">
-    <!-- ==================== SIDEBAR ESQUERDA ==================== -->
+    <!-- ==========================================================================
+       SIDEBAR ESQUERDA — NAVEGAÇÃO PRINCIPAL
+       ========================================================================== -->
     <div class="panel-wrap sidebar-wrap" id="sidebar-wrap">
       <button class="bubble-toggle-btn bubble-btn-left" id="btn-collapse-left" title="Recolher menu">
         <span class="material-symbols-rounded">close</span>
       </button>
+
       <aside class="sidebar" id="sidebar">
         <div class="sidebar-header">
-          <div class="brand">
-            <div class="brand-mark">L</div>
-            <div class="brand-text">
-              <strong>LERP</strong>
-              <span>Gestão Inteligente</span>
-            </div>
+          <div class="brand brand-logo-stack">
+            <img src="/img/lerplogo1.svg" alt="LERP" class="sidebar-logo-img" />
+            <span class="brand-tagline">Gestão Inteligente</span>
           </div>
           <button class="icon-btn close-drawer-btn" id="btn-close-menu" aria-label="Fechar menu">
             <span class="material-symbols-rounded">close</span>
@@ -75,6 +87,10 @@
             <button class="nav-item" data-section="fornecedores">
               <span class="material-symbols-rounded">local_shipping</span>
               <span>Fornecedores</span>
+            </button>
+            <button class="nav-item" data-section="vendedores">
+              <span class="material-symbols-rounded">badge</span>
+              <span>Vendedores</span>
             </button>
             <button class="nav-item" data-section="produtos">
               <span class="material-symbols-rounded">inventory_2</span>
@@ -128,8 +144,13 @@
       </aside>
     </div>
 
-    <!-- ==================== CONTEÚDO CENTRAL ==================== -->
+    <!-- ==========================================================================
+       CONTEÚDO CENTRAL — VIEWS DAS SEÇÕES
+       ========================================================================== -->
     <main class="main-content" id="main-content">
+      <!-- ==========================================================================
+         VIEW: DASHBOARD (INÍCIO)
+         ========================================================================== -->
       <section class="view-section active" id="view-dashboard">
         <header class="page-header">
           <div>
@@ -190,9 +211,12 @@
         </div>
       </section>
 
-      <!-- Containers das demais seções -->
+      <!-- ==========================================================================
+         VIEWS DINÂMICAS — CADASTROS, OPERAÇÕES, FINANCEIRO E SISTEMA
+         ========================================================================== -->
       <section class="view-section" id="view-clientes"></section>
       <section class="view-section" id="view-fornecedores"></section>
+      <section class="view-section" id="view-vendedores"></section>
       <section class="view-section" id="view-produtos"></section>
       <section class="view-section" id="view-vendas"></section>
       <section class="view-section" id="view-compras"></section>
@@ -202,11 +226,14 @@
       <section class="view-section" id="view-conta"></section>
     </main>
 
-    <!-- ==================== PAINEL DIREITO (AGENDA) ==================== -->
+    <!-- ==========================================================================
+       PAINEL DIREITO — CALENDÁRIO & AGENDA DE ENTREGAS
+       ========================================================================== -->
     <div class="panel-wrap right-panel-wrap" id="right-panel-wrap">
       <button class="bubble-toggle-btn bubble-btn-right" id="btn-collapse-right" title="Recolher agenda">
         <span class="material-symbols-rounded">close</span>
       </button>
+
       <aside class="right-panel" id="right-panel">
         <div class="right-panel-header-mobile">
           <strong>Agenda & Entregas</strong>
@@ -247,6 +274,9 @@
     </div>
   </div>
 
+  <!-- ==========================================================================
+     SCRIPTS — ENTRADA PRINCIPAL (ES MODULES)
+     ========================================================================== -->
   <script type="module" src="src/js/main.js"></script>
 </body>
 </html>

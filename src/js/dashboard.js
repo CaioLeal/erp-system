@@ -1,5 +1,5 @@
 /* ==========================================================================
-   DASHBOARD & AGENDA — GRÁFICOS #01FF5F, ODÔMETRO E DETALHE FLUIDO
+   DASHBOARD & AGENDA — GRÁFICOS #01FF5F, ODÔMETRO, META DINÂMICA E DIALOGS
    ========================================================================== */
 
 import Chart from 'chart.js/auto';
@@ -7,6 +7,7 @@ import { db, saveState, subscribe, formatBRL } from './store.js';
 import { openVendaModal, renderVendas } from './vendas.js';
 import { esc } from './security.js';
 import { animateNumber } from './motion.js';
+import { uiPrompt } from './dialogs.js';
 
 let barChart = null;
 let lineChart = null;
@@ -56,6 +57,14 @@ export function renderDashboard() {
   const vendasMes = vendasAtivas.filter((v) => (v.data || '').startsWith(mesAtual));
   const faturamentoMes = vendasMes.reduce((acc, v) => acc + (Number(v.liquido) || 0), 0);
 
+  const metaMensal = Number(db.metaMensal) || 0;
+  let fatStatusClass = 'kpi-meta-abaixo';
+  if (Math.abs(faturamentoMes - metaMensal) < 0.01) {
+    fatStatusClass = 'kpi-meta-igual';
+  } else if (faturamentoMes > metaMensal) {
+    fatStatusClass = 'kpi-meta-acima';
+  }
+
   const entradasSemana = vendasSemana.reduce((acc, v) => acc + (Number(v.liquido) || 0), 0);
   const comprasSemana = db.compras
     .filter((c) => weekISOs.includes(c.data))
@@ -97,7 +106,7 @@ export function renderDashboard() {
     <article class="card">
       <h2 class="card-title">Faturamento vs. Meta</h2>
       <div class="kpi-row">
-        <div class="kpi"><strong id="dash-kpi-fat">R$ 0,00</strong><span>NO MÊS</span></div>
+        <div class="kpi"><strong id="dash-kpi-fat" class="${fatStatusClass}">R$ 0,00</strong><span>NO MÊS</span></div>
         <div class="kpi">
           <strong class="kpi-editable" id="btn-edit-meta" title="Clique para alterar a meta">${formatBRL(db.metaMensal)}</strong>
           <span>META (CLIQUE P/ EDITAR)</span>
@@ -189,10 +198,16 @@ export function renderDashboard() {
   animateNumber(grid.querySelector('#dash-kpi-in'), 0, entradasSemana, formatBRL, 640);
   animateNumber(grid.querySelector('#dash-kpi-out'), 0, saidasSemana, formatBRL, 640);
 
-  grid.querySelector('#btn-edit-meta')?.addEventListener('click', () => {
-    const nova = prompt('Nova meta mensal de faturamento (R$):', String(db.metaMensal));
+  grid.querySelector('#btn-edit-meta')?.addEventListener('click', async () => {
+    const nova = await uiPrompt({
+      title: 'Meta mensal de faturamento',
+      message: 'Informe o valor da nova meta para o mês atual:',
+      defaultValue: db.metaMensal,
+      money: true,
+      confirmText: 'Salvar meta',
+    });
     if (nova === null) return;
-    const val = parseFloat(nova.replace(',', '.'));
+    const val = parseFloat(nova);
     if (!isNaN(val) && val >= 0) {
       db.metaMensal = val;
       saveState();

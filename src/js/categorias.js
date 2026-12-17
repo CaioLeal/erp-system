@@ -1,5 +1,5 @@
 /* ==========================================================================
-   CATEGORIAS — MODAL GERENCIADOR DE CATEGORIAS E SUBCATEGORIAS
+   CATEGORIAS — MODAL GERENCIADOR DE CATEGORIAS, SUBCATEGORIAS E DIALOGS
    ========================================================================== */
 
 import {
@@ -11,6 +11,7 @@ import {
   deleteSubcategoria,
 } from './store.js';
 import { esc } from './security.js';
+import { uiConfirm, uiPrompt } from './dialogs.js';
 
 export function openCategoriasModal(onUpdate = null) {
   const backdrop = document.createElement('div');
@@ -101,9 +102,13 @@ export function openCategoriasModal(onUpdate = null) {
     });
 
     backdrop.querySelectorAll('[data-rename-cat]').forEach((btn) => {
-      btn.addEventListener('click', () => {
+      btn.addEventListener('click', async () => {
         const oldName = btn.dataset.renameCat;
-        const novo = prompt('Novo nome da categoria:', oldName);
+        const novo = await uiPrompt({
+          title: 'Renomear categoria',
+          defaultValue: oldName,
+          confirmText: 'Salvar',
+        });
         if (!novo || !novo.trim()) return;
         renameCategoria(oldName, novo);
         if (onUpdate) onUpdate();
@@ -112,9 +117,15 @@ export function openCategoriasModal(onUpdate = null) {
     });
 
     backdrop.querySelectorAll('[data-del-cat]').forEach((btn) => {
-      btn.addEventListener('click', () => {
+      btn.addEventListener('click', async () => {
         const nome = btn.dataset.delCat;
-        if (!confirm(`Excluir a categoria "${nome}"? Os lançamentos antigos não serão apagados.`)) return;
+        const ok = await uiConfirm({
+          title: `Excluir "${nome}"?`,
+          message: 'Os lançamentos antigos que usavam esta categoria não serão apagados.',
+          confirmText: 'Excluir',
+          danger: true,
+        });
+        if (!ok) return;
         deleteCategoria(nome);
         if (onUpdate) onUpdate();
         renderModal();
@@ -122,9 +133,14 @@ export function openCategoriasModal(onUpdate = null) {
     });
 
     backdrop.querySelectorAll('[data-add-sub]').forEach((btn) => {
-      btn.addEventListener('click', () => {
+      btn.addEventListener('click', async () => {
         const cat = btn.dataset.addSub;
-        const nova = prompt(`Nova subcategoria dentro de "${cat}":`);
+        const nova = await uiPrompt({
+          title: 'Nova subcategoria',
+          message: `Dentro de "${cat}":`,
+          placeholder: 'Ex: Gasolina, Motoboy...',
+          confirmText: 'Criar',
+        });
         if (!nova || !nova.trim()) return;
         addCategoriaOuSub(cat, nova);
         if (onUpdate) onUpdate();
@@ -133,10 +149,14 @@ export function openCategoriasModal(onUpdate = null) {
     });
 
     backdrop.querySelectorAll('[data-rename-sub]').forEach((btn) => {
-      btn.addEventListener('click', () => {
+      btn.addEventListener('click', async () => {
         const parent = btn.dataset.parent;
         const oldSub = btn.dataset.renameSub;
-        const novo = prompt('Novo nome da subcategoria:', oldSub);
+        const novo = await uiPrompt({
+          title: 'Renomear subcategoria',
+          defaultValue: oldSub,
+          confirmText: 'Salvar',
+        });
         if (!novo || !novo.trim()) return;
         renameSubcategoria(parent, oldSub, novo);
         if (onUpdate) onUpdate();
@@ -145,10 +165,16 @@ export function openCategoriasModal(onUpdate = null) {
     });
 
     backdrop.querySelectorAll('[data-del-sub]').forEach((btn) => {
-      btn.addEventListener('click', () => {
+      btn.addEventListener('click', async () => {
         const parent = btn.dataset.parent;
         const sub = btn.dataset.delSub;
-        if (!confirm(`Remover a subcategoria "${sub}"?`)) return;
+        const ok = await uiConfirm({
+          title: `Remover "${sub}"?`,
+          message: 'Deseja remover esta subcategoria?',
+          confirmText: 'Remover',
+          danger: true,
+        });
+        if (!ok) return;
         deleteSubcategoria(parent, sub);
         if (onUpdate) onUpdate();
         renderModal();

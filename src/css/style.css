@@ -2,7 +2,10 @@
 @import url('./layout.css');
 @import url('./dashboard.css');
 @import url('./cadastro.css');
+@import url('./produtos.css');
 @import url('./vendas.css');
 @import url('./balanco.css');
 @import url('./auth.css');
+@import url('./dialogs.css');
+@import url('./datepicker.css');
 @import url('./animations.css');

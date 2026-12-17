@@ -1,14 +1,17 @@
 /* ==========================================================================
-   BALANÇO & PDF — MORPHING FLUIDO, ODÔMETRO NUMÉRICO E RANKINGS ANIMADOS
+   BALANÇO & PDF — MORPHING FLUIDO, ODÔMETRO, RANKINGS E EVOLUÇÃO FINANCEIRA
    ========================================================================== */
 
 import Chart from 'chart.js/auto';
-import { jsPDF } from 'jspdf';
-import autoTable from 'jspdf-autotable';
 import { db, subscribe, formatBRL } from './store.js';
 import { esc } from './security.js';
 import { isVendaPaga, isCompraPaga, isDespesaPaga } from './contas.js';
 import { animateNumber, pulseTopBar } from './motion.js';
+import { exportBalancoPDF } from './pdf.js';
+
+/* ==========================================================================
+   ESTADO & UTILITÁRIOS DE DATA
+   ========================================================================== */
 
 function toISO(d) {
   const y = d.getFullYear();
@@ -36,7 +39,9 @@ const initialRange = getCurrentMonthRange();
 let startDate = initialRange.start;
 let endDate = initialRange.end;
 let activePreset = 'mes'; // '7d' | '30d' | 'mes' | 'all' | 'custom'
+let flowMode = 'periodo'; // 'periodo' | 'acumulado'
 let pieChartInstance = null;
+let flowChartInstance = null;
 let latestData = null;
 
 // Guarda valores anteriores para rolar suavemente no odômetro
@@ -51,6 +56,11 @@ let prevVals = {
 };
 
 const PIE_COLORS = ['#01ff5f', '#0a0c0b', '#10b981', '#22c55e', '#475569', '#0ea5e9', '#f59e0b'];
+const MONTH_SHORT = ['Jan', 'Fev', 'Mar', 'Abr', 'Mai', 'Jun', 'Jul', 'Ago', 'Set', 'Out', 'Nov', 'Dez'];
+
+/* ==========================================================================
+   INICIALIZAÇÃO
+   ========================================================================== */
 
 export function initBalanco() {
   renderBalanco(false);
@@ -60,10 +70,9 @@ export function initBalanco() {
   });
 }
 
-function formatDateBR(iso) {
-  if (!iso) return '—';
-  return iso.split('-').reverse().join('/');
-}
+/* ==========================================================================
+   FILTRAGEM, CÁLCULOS E SÉRIE TEMPORAL (LUCROS VS. GASTOS)
+   ========================================================================== */
 
 function calcWeeksInPeriod(vendas) {
   let d1 = startDate ? new Date(`${startDate}T00:00:00`) : null;
@@ -80,6 +89,118 @@ function calcWeeksInPeriod(vendas) {
   }
   const diffDays = Math.max(1, Math.round((d2 - d1) / (1000 * 60 * 60 * 24)) + 1);
   return Math.max(1, diffDays / 7);
+}
+
+function buildTimeSeries(vendas, compras, despesas) {
+  const allDates = [
+    ...vendas.map((v) => v.dataPagamento || v.data),
+    ...compras.map((c) => c.dataPagamento || c.data),
+    ...despesas.map((d) => d.dataPagamento || d.data),
+  ]
+    .filter(Boolean)
+    .sort();
+
+  const rangeStartISO = startDate || allDates[0];
+  const rangeEndISO = endDate || allDates[allDates.length - 1];
+
+  if (!rangeStartISO || !rangeEndISO || rangeStartISO > rangeEndISO) {
+    return { labels: [], lucros: [], gastos: [], granularityLabel: '' };
+  }
+
+  const dStart = new Date(`${rangeStartISO}T00:00:00`);
+  const dEnd = new Date(`${rangeEndISO}T00:00:00`);
+  const diffDays = Math.max(1, Math.round((dEnd - dStart) / (1000 * 60 * 60 * 24)) + 1);
+
+  const buckets = new Map();
+  let keyForDate;
+  let granularityLabel;
+
+  if (diffDays <= 35) {
+    // Agrupamento diário
+    granularityLabel = 'Visão diária';
+    keyForDate = (iso) => iso;
+    const cur = new Date(dStart);
+    while (cur <= dEnd) {
+      const iso = toISO(cur);
+      const [, m, day] = iso.split('-');
+      buckets.set(iso, { label: `${day}/${m}`, entradas: 0, gastos: 0 });
+      cur.setDate(cur.getDate() + 1);
+    }
+  } else if (diffDays <= 150) {
+    // Agrupamento semanal (segunda-feira de cada semana)
+    granularityLabel = 'Visão semanal';
+    const getMondayISO = (iso) => {
+      const d = new Date(`${iso}T00:00:00`);
+      const offset = (d.getDay() + 6) % 7;
+      d.setDate(d.getDate() - offset);
+      return toISO(d);
+    };
+    keyForDate = getMondayISO;
+
+    const firstMon = new Date(`${getMondayISO(rangeStartISO)}T00:00:00`);
+    const cur = new Date(firstMon);
+    while (cur <= dEnd) {
+      const iso = toISO(cur);
+      const [, m, day] = iso.split('-');
+      buckets.set(iso, { label: `Sem ${day}/${m}`, entradas: 0, gastos: 0 });
+      cur.setDate(cur.getDate() + 7);
+    }
+  } else {
+    // Agrupamento mensal
+    granularityLabel = 'Visão mensal';
+    keyForDate = (iso) => iso.slice(0, 7);
+    const cur = new Date(dStart.getFullYear(), dStart.getMonth(), 1);
+    const endMonth = new Date(dEnd.getFullYear(), dEnd.getMonth(), 1);
+    while (cur <= endMonth) {
+      const ym = `${cur.getFullYear()}-${String(cur.getMonth() + 1).padStart(2, '0')}`;
+      const label = `${MONTH_SHORT[cur.getMonth()]}/${String(cur.getFullYear()).slice(2)}`;
+      buckets.set(ym, { label, entradas: 0, gastos: 0 });
+      cur.setMonth(cur.getMonth() + 1);
+    }
+  }
+
+  vendas.forEach((v) => {
+    const dt = v.dataPagamento || v.data;
+    if (!dt) return;
+    const b = buckets.get(keyForDate(dt));
+    if (b) b.entradas += Number(v.liquido) || 0;
+  });
+
+  compras.forEach((c) => {
+    const dt = c.dataPagamento || c.data;
+    if (!dt) return;
+    const b = buckets.get(keyForDate(dt));
+    if (b) b.gastos += Number(c.total) || 0;
+  });
+
+  despesas.forEach((d) => {
+    const dt = d.dataPagamento || d.data;
+    if (!dt) return;
+    const b = buckets.get(keyForDate(dt));
+    if (b) b.gastos += Number(d.valor) || 0;
+  });
+
+  const labels = [];
+  const lucros = [];
+  const gastos = [];
+  let accLucro = 0;
+  let accGasto = 0;
+
+  buckets.forEach((b) => {
+    const lucroDia = b.entradas - b.gastos;
+    labels.push(b.label);
+    if (flowMode === 'acumulado') {
+      accLucro += lucroDia;
+      accGasto += b.gastos;
+      lucros.push(Number(accLucro.toFixed(2)));
+      gastos.push(Number(accGasto.toFixed(2)));
+    } else {
+      lucros.push(Number(lucroDia.toFixed(2)));
+      gastos.push(Number(b.gastos.toFixed(2)));
+    }
+  });
+
+  return { labels, lucros, gastos, granularityLabel };
 }
 
 function getFilteredData() {
@@ -153,6 +274,8 @@ function getFilteredData() {
   }
   const categoriasOrdenadas = Object.entries(porCategoria).sort((a, b) => b[1] - a[1]);
 
+  const timeSeries = buildTimeSeries(vendas, compras, despesas);
+
   return {
     vendas,
     compras,
@@ -168,8 +291,13 @@ function getFilteredData() {
     topCompradores,
     topProdutos,
     categoriasOrdenadas,
+    timeSeries,
   };
 }
+
+/* ==========================================================================
+   ESTRUTURA BASE (SHELL) DO BALANÇO
+   ========================================================================== */
 
 function mountBalancoShell(container) {
   container.innerHTML = `
@@ -252,6 +380,41 @@ function mountBalancoShell(container) {
           <div class="morph-container" id="balanco-top-produtos"></div>
         </article>
       </div>
+
+      <!-- Gráfico de Linha: Lucros vs. Gastos no Período (abaixo de tudo) -->
+      <article class="card balanco-flow-card">
+        <div class="balanco-flow-header">
+          <div>
+            <h2 class="card-title">Lucros vs. Gastos no período</h2>
+            <p class="balanco-flow-sub" id="balanco-flow-sub">Evolução financeira no intervalo selecionado</p>
+          </div>
+
+          <div class="balanco-flow-controls">
+            <div class="balanco-flow-legend">
+              <span class="flow-legend-item">
+                <i class="flow-dot flow-dot-lucro"></i>
+                Lucro
+              </span>
+              <span class="flow-legend-item">
+                <i class="flow-dot flow-dot-gasto"></i>
+                Gastos
+              </span>
+            </div>
+
+            <div class="balanco-mode-toggle" id="balanco-flow-mode">
+              <button type="button" data-mode="periodo" class="active">No período</button>
+              <button type="button" data-mode="acumulado">Acumulado</button>
+            </div>
+          </div>
+        </div>
+
+        <div class="empty-state compact" id="balanco-flow-empty" style="display:none;">
+          Sem movimentações baixadas neste período para gerar o gráfico.
+        </div>
+        <div class="flow-canvas-wrap" id="balanco-flow-wrap">
+          <canvas id="balanco-flow-chart"></canvas>
+        </div>
+      </article>
     </div>
   `;
 
@@ -296,10 +459,27 @@ function mountBalancoShell(container) {
     });
   });
 
+  container.querySelectorAll('#balanco-flow-mode button').forEach((btn) => {
+    btn.addEventListener('click', () => {
+      const mode = btn.dataset.mode;
+      if (mode === flowMode) return;
+      flowMode = mode;
+      container.querySelectorAll('#balanco-flow-mode button').forEach((b) => {
+        b.classList.toggle('active', b === btn);
+      });
+      pulseTopBar();
+      renderBalanco(true);
+    });
+  });
+
   container.querySelector('#btn-export-pdf')?.addEventListener('click', () => {
-    if (latestData) exportBalancoPDF(latestData);
+    if (latestData) exportBalancoPDF(latestData, { startDate, endDate });
   });
 }
+
+/* ==========================================================================
+   HELPERS DE ANIMAÇÃO (MORPH & FLASH)
+   ========================================================================== */
 
 function morphSwap(el, html, animate) {
   if (!el) return;
@@ -322,6 +502,10 @@ function flashKpiCard(id) {
   el.classList.add('kpi-flash');
 }
 
+/* ==========================================================================
+   RENDERIZAÇÃO PRINCIPAL & GRÁFICOS
+   ========================================================================== */
+
 export function renderBalanco(animateTransition = true) {
   const container = document.getElementById('view-balanco');
   if (!container) return;
@@ -335,7 +519,6 @@ export function renderBalanco(animateTransition = true) {
   const data = getFilteredData();
   latestData = data;
 
-  // Sincroniza inputs e estado visual das pílulas de período
   const startEl = container.querySelector('#balanco-start');
   const endEl = container.querySelector('#balanco-end');
   if (startEl && startEl.value !== startDate) startEl.value = startDate;
@@ -345,7 +528,6 @@ export function renderBalanco(animateTransition = true) {
     btn.classList.toggle('active-period', btn.dataset.preset === activePreset);
   });
 
-  // Atualiza os 6 KPIs com odômetro suave
   const saldoEl = container.querySelector('#bal-val-saldo');
   if (saldoEl) {
     saldoEl.className = data.saldoFinal >= 0 ? 'text-positive' : 'text-negative';
@@ -393,7 +575,7 @@ export function renderBalanco(animateTransition = true) {
     ticket: data.ticketMedio,
   };
 
-  // Top Compradores com barra proporcional animada
+  /* ---------- Rankings com barras animadas ---------- */
   const maxClienteVal = data.topCompradores[0]?.valor || 1;
   const compradoresHtml =
     data.topCompradores.length === 0
@@ -404,8 +586,8 @@ export function renderBalanco(animateTransition = true) {
             .map((c, i) => {
               const pct = Math.max(8, Math.round((c.valor / maxClienteVal) * 100));
               return `
-                <div class="rank-item" style="animation-delay: ${i * 0.05}s;">
-                  <span class="rank-bar" style="width:${pct}%; animation-delay: ${0.08 + i * 0.06}s;"></span>
+                <div class="rank-item" style="animation-delay: ${i * .05}s;">
+                  <span class="rank-bar" style="width:${pct}%; animation-delay: ${.08 + i * .06}s;"></span>
                   <div class="rank-left">
                     <span class="rank-pos">${i + 1}º</span>
                     <div>
@@ -421,7 +603,6 @@ export function renderBalanco(animateTransition = true) {
         </div>
       `;
 
-  // Top Produtos com barra proporcional animada
   const maxProdQtd = data.topProdutos[0]?.qtd || 1;
   const produtosHtml =
     data.topProdutos.length === 0
@@ -432,8 +613,8 @@ export function renderBalanco(animateTransition = true) {
             .map((p, i) => {
               const pct = Math.max(8, Math.round((p.qtd / maxProdQtd) * 100));
               return `
-                <div class="rank-item" style="animation-delay: ${i * 0.05}s;">
-                  <span class="rank-bar" style="width:${pct}%; animation-delay: ${0.08 + i * 0.06}s;"></span>
+                <div class="rank-item" style="animation-delay: ${i * .05}s;">
+                  <span class="rank-bar" style="width:${pct}%; animation-delay: ${.08 + i * .06}s;"></span>
                   <div class="rank-left">
                     <span class="rank-pos">${i + 1}º</span>
                     <div>
@@ -452,7 +633,18 @@ export function renderBalanco(animateTransition = true) {
   morphSwap(container.querySelector('#balanco-top-compradores'), compradoresHtml, animateTransition && !isFirstMount);
   morphSwap(container.querySelector('#balanco-top-produtos'), produtosHtml, animateTransition && !isFirstMount);
 
-  // Gráfico de Rosca com Morphing In-Place (sem destruir/piscar)
+  // Evita calcular dimensões de canvas enquanto a aba Balanço estiver oculta
+  if (container.offsetParent === null) return;
+
+  renderPieChart(container, data);
+  renderFlowChart(container, data);
+}
+
+/* ==========================================================================
+   GRÁFICO 1 — ROSCA (ONDE O DINHEIRO FOI GASTO)
+   ========================================================================== */
+
+function renderPieChart(container, data) {
   const pieEmpty = container.querySelector('#balanco-pie-empty');
   const pieWrap = container.querySelector('#balanco-pie-wrap');
   const canvas = container.querySelector('#balanco-pie-chart');
@@ -460,154 +652,181 @@ export function renderBalanco(animateTransition = true) {
   if (data.categoriasOrdenadas.length === 0) {
     if (pieEmpty) pieEmpty.style.display = '';
     if (pieWrap) pieWrap.style.display = 'none';
-  } else {
-    if (pieEmpty) pieEmpty.style.display = 'none';
-    if (pieWrap) pieWrap.style.display = 'flex';
+    return;
+  }
 
-    const labels = data.categoriasOrdenadas.map(([cat]) => cat);
-    const values = data.categoriasOrdenadas.map(([, val]) => val);
-    const colors = data.categoriasOrdenadas.map((_, i) => PIE_COLORS[i % PIE_COLORS.length]);
+  if (pieEmpty) pieEmpty.style.display = 'none';
+  if (pieWrap) pieWrap.style.display = 'block';
 
-    if (pieChartInstance && pieChartInstance.canvas === canvas) {
-      pieChartInstance.data.labels = labels;
-      pieChartInstance.data.datasets[0].data = values;
-      pieChartInstance.data.datasets[0].backgroundColor = colors;
-      pieChartInstance.update();
-    } else if (canvas) {
-      if (pieChartInstance) pieChartInstance.destroy();
-      pieChartInstance = new Chart(canvas, {
-        type: 'doughnut',
-        data: {
-          labels,
-          datasets: [
-            {
-              data: values,
-              backgroundColor: colors,
-              borderWidth: 2,
-              borderColor: '#ffffff',
-              hoverOffset: 8,
+  const labels = data.categoriasOrdenadas.map(([cat]) => cat);
+  const values = data.categoriasOrdenadas.map(([, val]) => val);
+  const colors = data.categoriasOrdenadas.map((_, i) => PIE_COLORS[i % PIE_COLORS.length]);
+
+  if (pieChartInstance && pieChartInstance.canvas === canvas) {
+    pieChartInstance.data.labels = labels;
+    pieChartInstance.data.datasets[0].data = values;
+    pieChartInstance.data.datasets[0].backgroundColor = colors;
+    pieChartInstance.resize();
+    pieChartInstance.update();
+  } else if (canvas) {
+    if (pieChartInstance) pieChartInstance.destroy();
+    pieChartInstance = new Chart(canvas, {
+      type: 'doughnut',
+      data: {
+        labels,
+        datasets: [
+          {
+            data: values,
+            backgroundColor: colors,
+            borderWidth: 2,
+            borderColor: '#ffffff',
+            hoverOffset: 8,
+          },
+        ],
+      },
+      options: {
+        responsive: true,
+        maintainAspectRatio: false,
+        cutout: '60%',
+        animation: {
+          duration: 720,
+          easing: 'easeOutQuart',
+          animateRotate: true,
+          animateScale: true,
+        },
+        plugins: {
+          legend: {
+            position: 'bottom',
+            labels: {
+              usePointStyle: true,
+              pointStyle: 'circle',
+              boxWidth: 8,
+              boxHeight: 8,
+              padding: 10,
+              font: { size: 11.5, family: 'Inter, sans-serif', weight: '600' },
+              color: '#0a0c0b',
             },
-          ],
-        },
-        options: {
-          responsive: true,
-          maintainAspectRatio: false,
-          cutout: '60%',
-          animation: {
-            duration: 720,
-            easing: 'easeOutQuart',
-            animateRotate: true,
-            animateScale: true,
-          },
-          plugins: {
-            legend: { position: 'bottom', labels: { boxWidth: 9, font: { size: 10.5 }, color: '#0a0c0b' } },
           },
         },
-      });
-    }
+      },
+    });
   }
 }
 
-function exportBalancoPDF(data) {
-  const doc = new jsPDF();
-  const emp = db.empresa || {};
-  const tituloEmpresa = emp.nome ? `${emp.nome} — Balanço Financeiro` : 'LERP — Balanço Financeiro';
+/* ==========================================================================
+   GRÁFICO 2 — LINHA ESTILO DASHBOARD (LUCROS VS. GASTOS NO PERÍODO)
+   ========================================================================== */
 
-  let periodoLabel = 'Todo o período';
-  if (startDate && endDate) periodoLabel = `${formatDateBR(startDate)} até ${formatDateBR(endDate)}`;
-  else if (startDate) periodoLabel = `A partir de ${formatDateBR(startDate)}`;
-  else if (endDate) periodoLabel = `Até ${formatDateBR(endDate)}`;
+function renderFlowChart(container, data) {
+  const flowEmpty = container.querySelector('#balanco-flow-empty');
+  const flowWrap = container.querySelector('#balanco-flow-wrap');
+  const flowSub = container.querySelector('#balanco-flow-sub');
+  const canvas = container.querySelector('#balanco-flow-chart');
 
-  // Faixa superior #01ff5f + cabeçalhos em preto carbono
-  doc.setFillColor(1, 255, 95);
-  doc.rect(0, 0, 210, 10, 'F');
+  const ts = data.timeSeries;
+  const hasMov = data.vendas.length > 0 || data.compras.length > 0 || data.despesas.length > 0;
 
-  doc.setFontSize(17);
-  doc.setTextColor(10, 12, 11);
-  doc.text(tituloEmpresa, 14, 22);
-
-  let y = 28;
-  doc.setFontSize(9.5);
-  doc.setTextColor(63, 71, 67);
-
-  const infoFiscal = [
-    emp.documento ? `CPF/CNPJ: ${emp.documento}` : '',
-    emp.ie ? `IE: ${emp.ie}` : '',
-    emp.telefone ? `Tel: ${emp.telefone}` : '',
-  ].filter(Boolean).join('  |  ');
-
-  if (infoFiscal) {
-    doc.text(infoFiscal, 14, y);
-    y += 5;
+  if (flowSub) {
+    flowSub.textContent = ts.granularityLabel
+      ? `${ts.granularityLabel} • ${flowMode === 'acumulado' ? 'curva acumulada' : 'resultado por intervalo'}`
+      : 'Evolução financeira no intervalo selecionado';
   }
 
-  const infoEnd = [emp.endereco, emp.cep ? `CEP: ${emp.cep}` : ''].filter(Boolean).join(' — ');
-  if (infoEnd) {
-    doc.text(infoEnd, 14, y);
-    y += 5;
+  if (!hasMov || ts.labels.length === 0) {
+    if (flowEmpty) flowEmpty.style.display = '';
+    if (flowWrap) flowWrap.style.display = 'none';
+    return;
   }
 
-  doc.text(`Período: ${periodoLabel}  |  Gerado em: ${new Date().toLocaleDateString('pt-BR')}`, 14, y);
-  y += 6;
+  if (flowEmpty) flowEmpty.style.display = 'none';
+  if (flowWrap) flowWrap.style.display = 'block';
 
-  const resumoBody = [
-    ['Entradas (Vendas Líquidas)', `${formatBRL(data.totalEntradas)} (${data.vendas.length} pedidos)`],
-    ['Saídas (Compras + Despesas)', formatBRL(data.totalSaidas)],
-    ['Balanço Final / Margem', `${formatBRL(data.saldoFinal)} (${data.margem}%)`],
-    ['Média Semanal', `${formatBRL(data.mediaSemanalValor)} • ${data.mediaSemanalQtd.toFixed(1).replace('.', ',')} pedidos/sem`],
-    ['Ticket Médio', formatBRL(data.ticketMedio)],
-  ];
-  if (data.totalTaxasCartao > 0) {
-    resumoBody.splice(1, 0, ['Taxas de Cartão (Vendas)', formatBRL(data.totalTaxasCartao)]);
+  const showPoints = ts.labels.length <= 24;
+  const pointRadius = showPoints ? 4 : 2;
+
+  if (flowChartInstance && flowChartInstance.canvas === canvas) {
+    flowChartInstance.data.labels = ts.labels;
+    flowChartInstance.data.datasets[0].data = ts.lucros;
+    flowChartInstance.data.datasets[0].pointRadius = pointRadius;
+    flowChartInstance.data.datasets[1].data = ts.gastos;
+    flowChartInstance.data.datasets[1].pointRadius = pointRadius;
+    flowChartInstance.resize();
+    flowChartInstance.update();
+    return;
   }
 
-  autoTable(doc, {
-    startY: y,
-    head: [['Resumo Financeiro', 'Resultado']],
-    body: resumoBody,
-    theme: 'grid',
-    headStyles: { fillColor: [10, 12, 11], textColor: [1, 255, 95] },
+  if (!canvas) return;
+  if (flowChartInstance) flowChartInstance.destroy();
+
+  flowChartInstance = new Chart(canvas, {
+    type: 'line',
+    data: {
+      labels: ts.labels,
+      datasets: [
+        {
+          label: 'Lucro',
+          data: ts.lucros,
+          borderColor: '#0a0c0b',
+          backgroundColor: 'rgba(1, 255, 95, .16)',
+          pointBackgroundColor: '#01ff5f',
+          pointBorderColor: '#0a0c0b',
+          pointBorderWidth: 2,
+          pointRadius,
+          pointHoverRadius: 6,
+          tension: .32,
+          fill: true,
+        },
+        {
+          label: 'Gastos',
+          data: ts.gastos,
+          borderColor: '#dc2626',
+          backgroundColor: 'rgba(220, 38, 38, .08)',
+          pointBackgroundColor: '#dc2626',
+          pointBorderColor: '#ffffff',
+          pointBorderWidth: 2,
+          pointRadius,
+          pointHoverRadius: 6,
+          borderDash: [5, 4],
+          tension: .32,
+          fill: true,
+        },
+      ],
+    },
+    options: {
+      responsive: true,
+      maintainAspectRatio: false,
+      interaction: { mode: 'index', intersect: false },
+      animation: {
+        duration: 820,
+        easing: 'easeOutQuart',
+      },
+      plugins: {
+        legend: { display: false },
+        tooltip: {
+          backgroundColor: '#0a0c0b',
+          titleColor: '#01ff5f',
+          bodyColor: '#ffffff',
+          padding: 11,
+          cornerRadius: 12,
+          displayColors: true,
+          callbacks: {
+            label: (ctx) => ` ${ctx.dataset.label}: ${formatBRL(ctx.parsed.y)}`,
+          },
+        },
+      },
+      scales: {
+        x: {
+          grid: { display: false },
+          ticks: { color: '#3f4743', maxRotation: 0, autoSkip: true, maxTicksLimit: 10 },
+        },
+        y: {
+          grid: { color: '#edf1ef' },
+          ticks: {
+            color: '#717b76',
+            callback: (val) => `R$ ${Number(val).toLocaleString('pt-BR')}`,
+          },
+        },
+      },
+    },
   });
-
-  if (data.topCompradores.length > 0) {
-    autoTable(doc, {
-      startY: doc.lastAutoTable.finalY + 8,
-      head: [['Top Compradores', 'Pedidos', 'Total Comprado']],
-      body: data.topCompradores.map((c) => [c.nome, String(c.pedidos), formatBRL(c.valor)]),
-      theme: 'striped',
-      headStyles: { fillColor: [10, 12, 11], textColor: [255, 255, 255] },
-    });
-  }
-
-  if (data.categoriasOrdenadas.length > 0) {
-    autoTable(doc, {
-      startY: doc.lastAutoTable.finalY + 8,
-      head: [['Categoria / Subcategoria', 'Valor', '% das Saídas']],
-      body: data.categoriasOrdenadas.map(([cat, val]) => [
-        cat,
-        formatBRL(val),
-        `${data.totalSaidas > 0 ? Math.round((val / data.totalSaidas) * 100) : 0}%`,
-      ]),
-      theme: 'striped',
-      headStyles: { fillColor: [10, 12, 11], textColor: [255, 255, 255] },
-    });
-  }
-
-  const totalPages = doc.internal.getNumberOfPages();
-  for (let i = 1; i <= totalPages; i++) {
-    doc.setPage(i);
-    doc.setDrawColor(226, 232, 240);
-    doc.line(14, 284, 196, 284);
-    doc.setFontSize(8.5);
-    doc.setTextColor(100, 116, 139);
-    doc.text(
-      'LERP - Gestão Simples e Inteligente - desenvolvido por Caio Leal | Contato: (11) 96637-2547',
-      105,
-      290,
-      { align: 'center' }
-    );
-  }
-
-  const fileSuffix = startDate && endDate ? `${startDate}_a_${endDate}` : 'geral';
-  doc.save(`balanco-lerp-${fileSuffix}.pdf`);
 }

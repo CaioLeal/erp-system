@@ -1,5 +1,5 @@
 /* ==========================================================================
-   CADASTROS — TOOLBAR, TABELAS COM HOVER VERDE, MODAIS E AUTOCOMPLETE
+   CADASTROS — TOOLBAR, BUSCA E FILTROS
    ========================================================================== */
 
 .section-toolbar {
@@ -26,7 +26,7 @@
   font-size: 19px;
   color: var(--text-muted);
   pointer-events: none;
-  transition: color 0.22s ease, transform 0.28s var(--ease-spring);
+  transition: color .22s ease, transform .28s var(--ease-spring);
 }
 
 .search-box:focus-within .material-symbols-rounded {
@@ -42,7 +42,7 @@
   background: var(--bg-card);
   outline: none;
   box-shadow: var(--shadow-xs);
-  transition: border-color 0.22s ease, box-shadow 0.24s ease, transform 0.24s var(--ease-spring);
+  transition: border-color .22s ease, box-shadow .24s ease, transform .24s var(--ease-spring);
 }
 
 .search-box input:focus {
@@ -58,7 +58,7 @@
   outline: none;
   box-shadow: var(--shadow-xs);
   cursor: pointer;
-  transition: border-color 0.22s ease, box-shadow 0.24s ease, transform 0.2s var(--ease-spring);
+  transition: border-color .22s ease, box-shadow .24s ease, transform .2s var(--ease-spring);
 }
 
 .filter-select:hover {
@@ -70,7 +70,151 @@
   box-shadow: 0 0 0 4px var(--accent-ring);
 }
 
-/* Tabela moderna arredondada */
+/* ==========================================================================
+   KPIS, TAGS E ABAS ESTILO BLING (CLIENTES, FORNECEDORES E VENDEDORES)
+   ========================================================================== */
+
+.cad-kpis {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 12px;
+  margin-bottom: 16px;
+}
+
+.cad-name-cell {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  flex-wrap: wrap;
+}
+
+.cad-code-tag {
+  display: inline-block;
+  padding: 2px 7px;
+  border-radius: 6px;
+  font-family: var(--font-display);
+  font-size: 10.5px;
+  font-weight: 700;
+  letter-spacing: .04em;
+  background: var(--bg-card-subtle);
+  border: 1px solid var(--border-strong);
+  color: var(--text-secondary);
+}
+
+.cad-type-pill {
+  display: inline-block;
+  padding: 2px 6px;
+  border-radius: 6px;
+  font-size: 10px;
+  font-weight: 800;
+  letter-spacing: .04em;
+  background: var(--accent-soft);
+  color: var(--accent-ink);
+  border: 1px solid rgba(1, 255, 95, .35);
+}
+
+.cad-row-inactive {
+  opacity: .58;
+}
+
+.cad-row-inactive:hover {
+  opacity: .92;
+}
+
+.btn-whatsapp-ghost {
+  color: var(--positive);
+}
+
+.btn-whatsapp-ghost:hover {
+  background: var(--positive-bg);
+  color: var(--positive);
+}
+
+.cad-modal-card {
+  max-width: 720px;
+}
+
+.cad-modal-sub {
+  font-size: 12.5px;
+  color: var(--text-muted);
+  margin-top: 2px;
+}
+
+.cad-tabs {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 6px;
+  padding: 5px;
+  margin-bottom: 18px;
+  border-radius: var(--radius-md);
+  background: var(--bg-card-subtle);
+  border: 1px solid var(--border-subtle);
+}
+
+.cad-tab {
+  border: none;
+  background: transparent;
+  padding: 9px 10px;
+  border-radius: var(--radius-sm);
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  font-size: 12px;
+  font-weight: 600;
+  color: var(--text-secondary);
+  cursor: pointer;
+  transition:
+    background .22s var(--ease-smooth),
+    color .2s ease,
+    transform .24s var(--ease-spring),
+    box-shadow .22s ease;
+}
+
+.cad-tab .material-symbols-rounded {
+  font-size: 17px;
+  transition: transform .26s var(--ease-spring);
+}
+
+.cad-tab:hover {
+  color: var(--text-primary);
+  background: var(--bg-card);
+}
+
+.cad-tab:hover .material-symbols-rounded {
+  transform: scale(1.12);
+}
+
+.cad-tab:active {
+  transform: scale(.96);
+}
+
+.cad-tab.active {
+  background: var(--accent-gradient);
+  color: var(--on-accent);
+  font-weight: 700;
+  box-shadow: 0 6px 16px -4px rgba(1, 255, 95, .48);
+}
+
+.cad-tab-panel {
+  display: none;
+}
+
+.cad-tab-panel.active {
+  display: block;
+  animation: viewAppleEnter .3s var(--ease-smooth) both;
+}
+
+.cad-city-row {
+  display: grid;
+  grid-template-columns: 1fr 76px;
+  gap: 8px;
+}
+
+/* ==========================================================================
+   TABELAS ARREDONDADAS & AÇÕES
+   ========================================================================== */
+
 .table-wrap {
   background: var(--bg-card);
   border: 1px solid var(--border-subtle);
@@ -90,7 +234,7 @@
   font-size: 11px;
   font-weight: 700;
   text-transform: uppercase;
-  letter-spacing: 0.06em;
+  letter-spacing: .06em;
   color: var(--text-muted);
   background: var(--bg-card-subtle);
   padding: 14px 18px;
@@ -104,7 +248,7 @@
 }
 
 .erp-table tbody tr {
-  transition: background 0.2s ease, box-shadow 0.22s ease;
+  transition: background .2s ease, box-shadow .22s ease;
 }
 
 .erp-table tbody tr:last-child td {
@@ -135,8 +279,8 @@
   font-weight: 700;
   background: var(--accent-soft);
   color: var(--text-primary);
-  border: 1px solid rgba(1, 255, 95, 0.35);
-  transition: transform 0.22s var(--ease-spring), background 0.2s ease;
+  border: 1px solid rgba(1, 255, 95, .35);
+  transition: transform .22s var(--ease-spring), background .2s ease;
 }
 
 .erp-table tbody tr:hover .badge {
@@ -158,11 +302,14 @@
   color: var(--negative);
 }
 
-/* ---------- Modal ---------- */
+/* ==========================================================================
+   MODAIS & FORMULÁRIOS
+   ========================================================================== */
+
 .modal-backdrop {
   position: fixed;
   inset: 0;
-  background: rgba(10, 12, 11, 0.42);
+  background: rgba(10, 12, 11, .42);
   backdrop-filter: blur(8px);
   -webkit-backdrop-filter: blur(8px);
   display: flex;
@@ -170,7 +317,7 @@
   justify-content: center;
   padding: 16px;
   z-index: 60;
-  animation: fadeIn 0.22s ease;
+  animation: fadeIn .22s ease;
 }
 
 .modal-card {
@@ -183,7 +330,7 @@
   border: 1px solid var(--border-subtle);
   box-shadow: var(--shadow-drawer);
   padding: 24px 26px;
-  animation: modalPop 0.36s var(--ease-spring) both;
+  animation: modalPop .36s var(--ease-spring) both;
 }
 
 .modal-header {
@@ -197,7 +344,7 @@
   font-family: var(--font-display);
   font-size: 18px;
   font-weight: 800;
-  letter-spacing: -0.02em;
+  letter-spacing: -.02em;
   color: var(--text-primary);
 }
 
@@ -211,6 +358,28 @@
   display: flex;
   flex-direction: column;
   gap: 6px;
+}
+
+.form-field:focus-within,
+.form-field:has(.autocomplete-list.open) {
+  position: relative;
+  z-index: 40;
+}
+
+.autocomplete-list {
+  display: none;
+  position: absolute;
+  top: calc(100% + 6px);
+  left: 0;
+  right: 0;
+  background: #ffffff;
+  border: 1px solid var(--border-subtle);
+  border-radius: var(--radius-md);
+  box-shadow: var(--shadow-drawer);
+  z-index: 90;
+  max-height: 210px;
+  overflow-y: auto;
+  padding: 4px;
 }
 
 .form-field.full {
@@ -232,7 +401,7 @@
   background: var(--bg-card-subtle);
   color: var(--text-primary);
   outline: none;
-  transition: border-color 0.2s ease, background 0.2s ease, box-shadow 0.22s ease;
+  transition: border-color .2s ease, background .2s ease, box-shadow .22s ease;
 }
 
 .form-field input:focus,
@@ -250,7 +419,37 @@
   margin-top: 22px;
 }
 
-/* ---------- Autocomplete ---------- */
+.form-row-split {
+  grid-column: 1 / -1;
+  display: grid;
+  grid-template-columns: 2.2fr 1fr;
+  gap: 14px;
+}
+
+.cep-status {
+  font-size: 11px;
+  font-weight: 600;
+  color: var(--accent-ink);
+  min-height: 14px;
+  margin-top: 2px;
+}
+
+.alias-tag {
+  display: inline-block;
+  margin-left: 2px;
+  padding: 2px 8px;
+  border-radius: 999px;
+  font-size: 11px;
+  font-weight: 600;
+  background: var(--bg-card-subtle);
+  border: 1px solid var(--border-subtle);
+  color: var(--text-secondary);
+}
+
+/* ==========================================================================
+   AUTOCOMPLETE & TOGGLE R$ / %
+   ========================================================================== */
+
 .autocomplete-wrap {
   position: relative;
 }
@@ -273,7 +472,7 @@
 
 .autocomplete-list.open {
   display: block;
-  animation: viewAppleEnter 0.2s var(--ease-smooth);
+  animation: viewAppleEnter .2s var(--ease-smooth);
 }
 
 .autocomplete-item {
@@ -287,7 +486,7 @@
   display: flex;
   flex-direction: column;
   gap: 2px;
-  transition: background 0.16s ease, transform 0.2s var(--ease-spring);
+  transition: background .16s ease, transform .2s var(--ease-spring);
 }
 
 .autocomplete-item:hover {
@@ -306,7 +505,6 @@
   color: var(--text-muted);
 }
 
-/* ---------- Input com toggle R$ / % ---------- */
 .input-toggle-group {
   display: flex;
   align-items: stretch;
@@ -336,7 +534,7 @@
   font-weight: 700;
   color: var(--text-secondary);
   cursor: pointer;
-  transition: background 0.2s ease, color 0.2s ease, transform 0.2s var(--ease-spring);
+  transition: background .2s ease, color .2s ease, transform .2s var(--ease-spring);
 }
 
 .unit-toggle button.active {
@@ -344,60 +542,10 @@
   color: var(--on-accent);
 }
 
-@media (max-width: 600px) {
-  .form-grid {
-    grid-template-columns: 1fr;
-  }
+/* ==========================================================================
+   GERENCIADOR DE CATEGORIAS & SUBCATEGORIAS
+   ========================================================================== */
 
-  .section-toolbar {
-    flex-direction: column;
-    align-items: stretch;
-  }
-
-  .search-box {
-    max-width: none;
-  }
-
-  .modal-card {
-    padding: 20px 18px;
-  }
-}
-
-/* ---------- Ajuste Rua + Número ---------- */
-.form-row-split {
-  grid-column: 1 / -1;
-  display: grid;
-  grid-template-columns: 2.2fr 1fr;
-  gap: 14px;
-}
-
-.cep-status {
-  font-size: 11px;
-  font-weight: 600;
-  color: var(--accent-ink);
-  min-height: 14px;
-  margin-top: 2px;
-}
-
-.alias-tag {
-  display: inline-block;
-  margin-left: 6px;
-  padding: 2px 8px;
-  border-radius: 999px;
-  font-size: 11px;
-  font-weight: 600;
-  background: var(--bg-card-subtle);
-  border: 1px solid var(--border-subtle);
-  color: var(--text-secondary);
-}
-
-@media (max-width: 600px) {
-  .form-row-split {
-    grid-template-columns: 1fr;
-  }
-}
-
-/* ---------- Gerenciador de Categorias & Subcategorias ---------- */
 .cat-manager-add {
   display: flex;
   gap: 10px;
@@ -411,7 +559,7 @@
   border-radius: var(--radius-sm);
   background: var(--bg-card-subtle);
   outline: none;
-  transition: border-color 0.2s ease, box-shadow 0.2s ease;
+  transition: border-color .2s ease, box-shadow .2s ease;
 }
 
 .cat-manager-add input:focus {
@@ -437,7 +585,7 @@
   display: flex;
   flex-direction: column;
   gap: 10px;
-  transition: border-color 0.2s ease, transform 0.24s var(--ease-spring);
+  transition: border-color .2s ease, transform .24s var(--ease-spring);
 }
 
 .cat-manager-card:hover {
@@ -475,7 +623,7 @@
   font-size: 12px;
   font-weight: 500;
   color: var(--text-primary);
-  transition: transform 0.2s var(--ease-spring), border-color 0.2s ease;
+  transition: transform .2s var(--ease-spring), border-color .2s ease;
 }
 
 .subcat-chip:hover {
@@ -492,7 +640,7 @@
   align-items: center;
   padding: 1px;
   border-radius: 50%;
-  transition: color 0.15s ease, background 0.15s ease;
+  transition: color .15s ease, background .15s ease;
 }
 
 .subcat-chip button .material-symbols-rounded {
@@ -513,7 +661,7 @@
   font-size: 11.5px;
   font-weight: 700;
   cursor: pointer;
-  transition: all 0.22s var(--ease-spring);
+  transition: all .22s var(--ease-spring);
 }
 
 .subcat-add-btn:hover {
@@ -521,4 +669,46 @@
   color: var(--on-accent);
   border-style: solid;
   transform: scale(1.05);
+}
+
+/* ==========================================================================
+   MEDIA QUERY — MONITORES MENORES & TABLETS (<= 1120PX)
+   ========================================================================== */
+
+@media (max-width: 1120px) {
+  .cad-kpis {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+
+/* ==========================================================================
+   MEDIA QUERY — MOBILE (<= 640PX)
+   ========================================================================== */
+
+@media (max-width: 640px) {
+  .cad-kpis {
+    grid-template-columns: 1fr;
+  }
+
+  .cad-tabs {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+
+  .form-grid,
+  .form-row-split {
+    grid-template-columns: 1fr;
+  }
+
+  .section-toolbar {
+    flex-direction: column;
+    align-items: stretch;
+  }
+
+  .search-box {
+    max-width: none;
+  }
+
+  .modal-card {
+    padding: 20px 18px;
+  }
 }

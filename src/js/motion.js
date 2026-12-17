@@ -1,5 +1,5 @@
 /* ==========================================================================
-   MOTION ENGINE — FÍSICA ELÁSTICA, SPOTLIGHT 120FPS, MAGNETISMO E ODÔMETRO
+   MOTION ENGINE — FÍSICA ELÁSTICA, SPOTLIGHT 120FPS, MAGNETISMO E FAB BOLHA
    ========================================================================== */
 
 let motionInitialized = false;
@@ -8,6 +8,18 @@ let hoverPillEl = null;
 let navContainerEl = null;
 let topBarEl = null;
 let topBarTimer = null;
+let fabEl = null;
+let fabLabelEl = null;
+let fabActiveBtnId = null;
+
+const FAB_SECTIONS = {
+  'view-clientes':     { btnId: 'btn-novo-cliente',    label: 'Novo cliente' },
+  'view-fornecedores': { btnId: 'btn-novo-fornecedor', label: 'Novo fornecedor' },
+  'view-vendedores':   { btnId: 'btn-novo-vendedor',   label: 'Novo vendedor' },
+  'view-produtos':     { btnId: 'btn-novo-produto',    label: 'Novo produto' },
+  'view-vendas':       { btnId: 'btn-nova-venda',      label: 'Novo pedido' },
+  'view-compras':      { btnId: 'btn-nova-compra',     label: 'Nova compra' },
+};
 
 const isFinePointer = () => window.matchMedia('(pointer: fine)').matches;
 const prefersReducedMotion = () => window.matchMedia('(prefers-reduced-motion: reduce)').matches;
@@ -19,6 +31,7 @@ export function initMotion() {
   setupTopLaserBar();
   setupLiquidSidebar();
   setupClickRipples();
+  setupFloatingAddFab();
 
   if (isFinePointer() && !prefersReducedMotion()) {
     setupCardSpotlight();
@@ -102,7 +115,99 @@ export function refreshSidebarIndicator(instant = false) {
   movePillTo(activePillEl, activeBtn, true, instant);
 }
 
-/* ---------- 3. Spotlight de Vidro 120fps nos Cards ---------- */
+/* ---------- 3. Botão Bolha Flutuante (+ Novo) ao Rolar a Página ---------- */
+function setupFloatingAddFab() {
+  if (document.getElementById('lerp-floating-fab')) return;
+
+  fabEl = document.createElement('button');
+  fabEl.id = 'lerp-floating-fab';
+  fabEl.type = 'button';
+  fabEl.className = 'floating-add-fab';
+  fabEl.setAttribute('aria-label', 'Novo registro');
+  fabEl.innerHTML = `
+    <span class="fab-tooltip" id="lerp-fab-tooltip">Novo</span>
+    <span class="material-symbols-rounded fab-plus-icon">add</span>
+  `;
+  document.body.appendChild(fabEl);
+  fabLabelEl = fabEl.querySelector('#lerp-fab-tooltip');
+
+  fabEl.addEventListener('click', () => {
+    if (!fabActiveBtnId) return;
+    document.getElementById(fabActiveBtnId)?.click();
+  });
+
+  let rafPending = false;
+  const scheduleCheck = () => {
+    if (rafPending) return;
+    rafPending = true;
+    requestAnimationFrame(() => {
+      rafPending = false;
+      updateFloatingFab();
+    });
+  };
+
+  // capture: true garante leitura do scroll mesmo quando quem rola é o body ou o main
+  document.addEventListener('scroll', scheduleCheck, { passive: true, capture: true });
+  window.addEventListener('scroll', scheduleCheck, { passive: true });
+  window.addEventListener('resize', scheduleCheck, { passive: true });
+
+  // Atualiza ao trocar de aba ou recolher/abrir as laterais
+  document.addEventListener('click', (e) => {
+    if (
+      e.target.closest('.nav-item[data-section]') ||
+      e.target.closest('#btn-collapse-right, #btn-reopen-right, #btn-collapse-left, #btn-reopen-left')
+    ) {
+      setTimeout(scheduleCheck, 60);
+      setTimeout(scheduleCheck, 420);
+    }
+  });
+
+  document.getElementById('app-shell')?.addEventListener('transitionend', scheduleCheck);
+  scheduleCheck();
+}
+
+export function updateFloatingFab() {
+  if (!fabEl) return;
+
+  if (document.body.classList.contains('auth-locked') || document.body.classList.contains('auth-pending')) {
+    fabEl.classList.remove('visible');
+    return;
+  }
+
+  const activeSection = document.querySelector('.view-section.active');
+  const cfg = activeSection ? FAB_SECTIONS[activeSection.id] : null;
+  if (!cfg) {
+    fabActiveBtnId = null;
+    fabEl.classList.remove('visible');
+    return;
+  }
+
+  const topBtn = document.getElementById(cfg.btnId);
+  if (!topBtn) {
+    fabActiveBtnId = null;
+    fabEl.classList.remove('visible');
+    return;
+  }
+
+  // Informa ao CSS onde termina a área central (acompanha a Agenda se abrir/fechar)
+  const mainEl = document.getElementById('main-content');
+  if (mainEl) {
+    const mainRect = mainEl.getBoundingClientRect();
+    const anchorRight = Math.max(0, Math.round(window.innerWidth - mainRect.right));
+    fabEl.style.setProperty('--fab-anchor-right', `${anchorRight}px`);
+  }
+
+  fabActiveBtnId = cfg.btnId;
+  if (fabLabelEl) fabLabelEl.textContent = cfg.label;
+  fabEl.setAttribute('aria-label', cfg.label);
+
+  // Aparece assim que o botão original do topo sair da área visível
+  const btnRect = topBtn.getBoundingClientRect();
+  const shouldShow = btnRect.height > 0 && btnRect.bottom < 16;
+  fabEl.classList.toggle('visible', shouldShow);
+}
+
+/* ---------- 4. Spotlight de Vidro 120fps nos Cards ---------- */
 function setupCardSpotlight() {
   const SELECTOR = '.card, .balanco-kpi-card, .calendar-widget, .auth-shell, .cat-manager-card';
   let currentCard = null;
@@ -132,9 +237,9 @@ function setupCardSpotlight() {
   }, { passive: true });
 }
 
-/* ---------- 4. Atração Magnética em Botões e Bolhas ---------- */
+/* ---------- 5. Atração Magnética em Botões e Bolhas ---------- */
 function setupMagneticButtons() {
-  const SELECTOR = '.btn-primary, .bubble-toggle-btn, .bubble-reopen, .brand-mark, .cal-nav-btn, .btn-baixa';
+  const SELECTOR = '.btn-primary, .bubble-toggle-btn, .bubble-reopen, .brand-mark, .cal-nav-btn, .btn-baixa, .floating-add-fab';
   let activeEl = null;
 
   document.addEventListener('pointermove', (e) => {
@@ -150,7 +255,7 @@ function setupMagneticButtons() {
     const rect = el.getBoundingClientRect();
     const relX = (e.clientX - (rect.left + rect.width / 2)) / (rect.width / 2);
     const relY = (e.clientY - (rect.top + rect.height / 2)) / (rect.height / 2);
-    const strength = el.classList.contains('btn-primary') ? 3.5 : 4.5;
+    const strength = el.classList.contains('btn-primary') ? 3.5 : 5;
 
     el.style.setProperty('--mag-x', `${(relX * strength).toFixed(2)}px`);
     el.style.setProperty('--mag-y', `${(relY * strength).toFixed(2)}px`);
@@ -166,7 +271,7 @@ function setupMagneticButtons() {
   });
 }
 
-/* ---------- 5. Onda Tátil (Ripple) no Ponto Exato do Clique ---------- */
+/* ---------- 6. Onda Tátil (Click Ripple) ---------- */
 function setupClickRipples() {
   const SELECTOR = '.btn-primary, .btn-secondary, .nav-item, .cal-day, .contas-tab, .btn-baixa, .today-item';
 
@@ -189,7 +294,7 @@ function setupClickRipples() {
   }, { passive: true });
 }
 
-/* ---------- 6. Odômetro Numérico Suave (60–120fps) ---------- */
+/* ---------- 7. Odômetro Numérico Suave (60–120fps) ---------- */
 const activeNumberAnims = new WeakMap();
 
 export function animateNumber(el, from, to, formatter, duration = 620) {

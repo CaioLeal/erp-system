@@ -10,14 +10,14 @@
 
 /* Entrada em cascata suave estilo Apple */
 .dashboard-grid .card {
-  animation: viewAppleEnter 0.46s var(--ease-smooth) both;
+  animation: viewAppleEnter .46s var(--ease-smooth) both;
 }
-.dashboard-grid .card:nth-child(1) { animation-delay: 0.03s; }
-.dashboard-grid .card:nth-child(2) { animation-delay: 0.08s; }
-.dashboard-grid .card:nth-child(3) { animation-delay: 0.13s; }
-.dashboard-grid .card:nth-child(4) { animation-delay: 0.18s; }
-.dashboard-grid .card:nth-child(5) { animation-delay: 0.23s; }
-.dashboard-grid .card:nth-child(6) { animation-delay: 0.28s; }
+.dashboard-grid .card:nth-child(1) { animation-delay: .03s; }
+.dashboard-grid .card:nth-child(2) { animation-delay: .08s; }
+.dashboard-grid .card:nth-child(3) { animation-delay: .13s; }
+.dashboard-grid .card:nth-child(4) { animation-delay: .18s; }
+.dashboard-grid .card:nth-child(5) { animation-delay: .23s; }
+.dashboard-grid .card:nth-child(6) { animation-delay: .28s; }
 
 .kpi-row {
   display: flex;
@@ -42,10 +42,10 @@
   font-family: var(--font-display);
   font-size: 24px;
   font-weight: 800;
-  letter-spacing: -0.03em;
+  letter-spacing: -.03em;
   color: var(--text-primary);
-  animation: kpiPop 0.45s var(--ease-spring) both;
-  transition: transform 0.28s var(--ease-spring);
+  animation: kpiPop .45s var(--ease-spring) both;
+  transition: transform .28s var(--ease-spring);
   transform-origin: left center;
 }
 
@@ -56,11 +56,25 @@
 .kpi strong.text-positive { color: var(--positive); }
 .kpi strong.text-negative { color: var(--negative); }
 
+/* Status dinâmico do Faturamento vs. Meta */
+.kpi strong.kpi-meta-acima {
+  color: #00c84b;
+  text-shadow: 0 2px 12px rgba(1, 255, 95, .25);
+}
+
+.kpi strong.kpi-meta-igual {
+  color: #d99700;
+}
+
+.kpi strong.kpi-meta-abaixo {
+  color: var(--negative);
+}
+
 .kpi span {
   font-size: 11px;
   font-weight: 700;
   color: var(--text-muted);
-  letter-spacing: 0.05em;
+  letter-spacing: .05em;
 }
 
 .chart-placeholder {
@@ -101,27 +115,27 @@
   justify-content: space-between;
   gap: 10px;
   transition:
-    transform 0.26s var(--ease-spring),
-    border-color 0.22s ease,
-    background 0.22s ease,
-    box-shadow 0.24s ease;
+    transform .26s var(--ease-spring),
+    border-color .22s ease,
+    background .22s ease,
+    box-shadow .24s ease;
 }
 
 .today-item:hover {
   transform: translate3d(5px, 0, 0);
   border-color: var(--accent);
   background: var(--bg-card);
-  box-shadow: 0 6px 18px -6px rgba(1, 255, 95, 0.3);
+  box-shadow: 0 6px 18px -6px rgba(1, 255, 95, .3);
 }
 
 .today-item:active {
-  transform: scale(0.98);
+  transform: scale(.98);
 }
 
 .today-item.selected {
   border-color: var(--accent);
   background: var(--accent-soft);
-  box-shadow: 0 6px 18px -4px rgba(1, 255, 95, 0.34);
+  box-shadow: 0 6px 18px -4px rgba(1, 255, 95, .34);
 }
 
 .today-item strong {
@@ -139,7 +153,7 @@
   display: flex;
   flex-direction: column;
   gap: 14px;
-  animation: viewAppleEnter 0.3s var(--ease-smooth);
+  animation: viewAppleEnter .3s var(--ease-smooth);
 }
 
 .detail-meta {
@@ -166,17 +180,17 @@
   flex-direction: column;
   gap: 3px;
   box-shadow: var(--shadow-xs);
-  animation: rowSlideIn 0.3s var(--ease-smooth) both;
+  animation: rowSlideIn .3s var(--ease-smooth) both;
   transition:
-    transform 0.26s var(--ease-spring),
-    border-color 0.22s ease,
-    box-shadow 0.24s ease;
+    transform .26s var(--ease-spring),
+    border-color .22s ease,
+    box-shadow .24s ease;
 }
 
 .agenda-card:hover {
   transform: translate3d(0, -2px, 0) scale(1.015);
   border-color: var(--accent);
-  box-shadow: 0 8px 18px -8px rgba(1, 255, 95, 0.38);
+  box-shadow: 0 8px 18px -8px rgba(1, 255, 95, .38);
 }
 
 .agenda-card strong {
@@ -191,7 +205,7 @@
 .kpi-editable {
   cursor: pointer;
   border-bottom: 2px dashed var(--accent);
-  transition: color 0.18s ease, background 0.18s ease;
+  transition: color .18s ease, background .18s ease;
   border-radius: 4px;
   padding: 0 2px;
 }

@@ -5,6 +5,7 @@
 import { onAuthStateChanged, signInWithEmailAndPassword, signOut } from 'firebase/auth';
 import { auth } from './firebase.js';
 import { loadFromCloud, clearSession } from './store.js';
+import { uiAlert, uiConfirm } from './dialogs.js';
 
 const ACTIVITY_KEY = 'alho_nobre_last_activity';
 const INACTIVITY_LIMIT_MS = 20 * 60 * 1000; // 20 minutos sem atividade
@@ -131,7 +132,11 @@ export async function doLogout(expired = false) {
   document.body.classList.add('auth-locked');
   await signOut(auth);
   if (expired) {
-    alert('Sua sessão foi encerrada após 20 minutos sem atividade. Faça login novamente.');
+  await uiAlert({
+    title: 'Sessão encerrada',
+    message: 'Sua sessão foi encerrada após 20 minutos sem atividade. Faça login novamente.',
+    tone: 'warning',
+    });
   }
 }
 
@@ -146,8 +151,15 @@ export function initAuth(onReady) {
     btn.className = 'nav-item btn-danger-ghost';
     btn.id = 'btn-logout';
     btn.innerHTML = `<span class="material-symbols-rounded">logout</span><span>Sair da conta</span>`;
-    btn.addEventListener('click', () => {
-      if (confirm('Deseja sair do sistema?')) doLogout(false);
+    btn.addEventListener('click', async () => {
+    const ok = await uiConfirm({
+      title: 'Sair da conta',
+      message: 'Deseja realmente sair do sistema agora?',
+      confirmText: 'Sair',
+      danger: true,
+      tone: 'logout',
+    });
+      if (ok) doLogout(false);
     });
     footer.appendChild(btn);
   }
@@ -168,8 +180,7 @@ export function initAuth(onReady) {
         <!-- Lado Esquerdo: Formulário -->
         <div class="auth-left">
           <div class="auth-pill-brand">
-            <span class="auth-pill-dot">L</span>
-            <span>LERP</span>
+            <img src="/img/lerplogo1.svg" alt="LERP" class="auth-logo-img" />
           </div>
 
           <div class="auth-form-wrap">
@@ -207,6 +218,7 @@ export function initAuth(onReady) {
 
         <!-- Lado Direito: Painel Visual -->
         <div class="auth-right" aria-hidden="true">
+          <img src="/img/lerplogo2.svg" alt="" class="auth-app-badge" />
           <div class="auth-visual-top">
             <div class="auth-float-pill">
               <strong>Controle em tempo real</strong>

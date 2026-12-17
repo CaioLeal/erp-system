@@ -1,11 +1,12 @@
 /* ==========================================================================
-   DESPESAS — CATEGORIAS E SUBCATEGORIAS DINÂMICAS
+   DESPESAS — CATEGORIAS, SUBCATEGORIAS DINÂMICAS E DIALOGS CUSTOMIZADOS
    ========================================================================== */
 
 import { db, saveState, uid, formatBRL, getCategorias, addCategoriaOuSub } from './store.js';
 import { attachMoneyMask, parseMoney } from './masks.js';
 import { esc } from './security.js';
 import { openCategoriasModal } from './categorias.js';
+import { uiConfirm, uiPrompt } from './dialogs.js';
 
 let searchTerm = '';
 let filterCat = 'todas';
@@ -135,8 +136,14 @@ export function renderDespesas() {
   });
 
   container.querySelectorAll('[data-del-desp]').forEach((btn) => {
-    btn.addEventListener('click', () => {
-      if (!confirm('Excluir esta despesa?')) return;
+    btn.addEventListener('click', async () => {
+      const ok = await uiConfirm({
+        title: 'Excluir despesa',
+        message: 'Tem certeza que deseja excluir esta despesa?',
+        confirmText: 'Excluir',
+        danger: true,
+      });
+      if (!ok) return;
       db.despesas = db.despesas.filter((d) => d.id !== btn.dataset.delDesp);
       saveState();
       renderDespesas();
@@ -226,15 +233,24 @@ function openDespesaModal(desp = null) {
   populateCats(desp?.categoria || getCategorias()[0]?.nome || '', desp?.subcategoria || '');
   catSelect.addEventListener('change', () => populateSubs(''));
 
-  backdrop.querySelector('#btn-add-cat').addEventListener('click', () => {
-    const nova = prompt('Nome da nova categoria:');
+  backdrop.querySelector('#btn-add-cat').addEventListener('click', async () => {
+    const nova = await uiPrompt({
+      title: 'Nova categoria',
+      placeholder: 'Ex: Marketing, Frete...',
+      confirmText: 'Criar',
+    });
     if (!nova || !nova.trim()) return;
     addCategoriaOuSub(nova);
     populateCats(nova.trim(), '');
   });
 
-  backdrop.querySelector('#btn-add-sub').addEventListener('click', () => {
-    const novaSub = prompt(`Nova subcategoria para "${catSelect.value}":`);
+  backdrop.querySelector('#btn-add-sub').addEventListener('click', async () => {
+    const novaSub = await uiPrompt({
+      title: 'Nova subcategoria',
+      message: `Dentro de "${catSelect.value}":`,
+      placeholder: 'Ex: Gasolina, Motoboy...',
+      confirmText: 'Criar',
+    });
     if (!novaSub || !novaSub.trim()) return;
     addCategoriaOuSub(catSelect.value, novaSub);
     populateSubs(novaSub.trim());

@@ -1,6 +1,11 @@
+/* ==========================================================================
+   MAIN — NAVEGAÇÃO, CALENDÁRIO, ABAS BOLHA E INICIALIZAÇÃO DOS MÓDULOS
+   ========================================================================== */
+
 import { exportBackupJSON } from './store.js';
 import { initClientes } from './clientes.js';
 import { initFornecedores } from './fornecedores.js';
+import { initVendedores, renderVendedores } from './vendedores.js';
 import { initProdutos } from './produtos.js';
 import { initVendas } from './vendas.js';
 import { initCompras } from './compras.js';
@@ -37,6 +42,7 @@ function switchSection(sectionId) {
 
   if (sectionId === 'balanco') renderBalanco(true);
   if (sectionId === 'contas') renderContas();
+  if (sectionId === 'vendedores') renderVendedores();
   closeDrawers();
   if (sectionId === 'dashboard') renderDashboard();
   if (sectionId === 'conta') renderConta();
@@ -150,6 +156,7 @@ document.getElementById('btn-export-backup')?.addEventListener('click', exportBa
 initAuth(() => {
   initClientes();
   initFornecedores();
+  initVendedores();
   initProdutos();
   initVendas();
   initCompras();
