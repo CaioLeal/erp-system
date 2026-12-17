@@ -1,5 +1,5 @@
 /* ==========================================================================
-   CONTAS A RECEBER & PAGAR — BAIXA FINANCEIRA ESTILO BLING
+   CONTAS A RECEBER & PAGAR — BAIXA POR PARCELA ESTILO BLING
    ========================================================================== */
 
 import { db, saveState, subscribe, formatBRL } from './store.js';
@@ -8,17 +8,14 @@ import { renderVendas } from './vendas.js';
 import { renderCompras } from './compras.js';
 import { renderDespesas } from './despesas.js';
 import { uiConfirm } from './dialogs.js';
+import { hasParcelas, syncPedidoComParcelas, todayISO } from './parcelas.js';
+
+/* ==========================================================================
+   ESTADO & HELPERS DE STATUS
+   ========================================================================== */
 
 let activeTab = 'receber'; // 'receber' | 'pagar' | 'baixados'
 let searchTerm = '';
-
-function todayISO() {
-  const d = new Date();
-  const y = d.getFullYear();
-  const m = String(d.getMonth() + 1).padStart(2, '0');
-  const day = String(d.getDate()).padStart(2, '0');
-  return `${y}-${m}-${day}`;
-}
 
 function formatDateBR(iso) {
   if (!iso) return '—';
@@ -27,13 +24,14 @@ function formatDateBR(iso) {
 
 export function isVendaPaga(v) {
   if (v.status === 'cancelado') return false;
-  // Pedidos antigos (sem statusPagamento) continuam contando como pagos
+  if (hasParcelas(v)) return v.parcelas.every((p) => p.status === 'pago');
   if (!v.statusPagamento) return true;
   return v.statusPagamento === 'pago';
 }
 
 export function isCompraPaga(c) {
   if (c.status === 'cancelado') return false;
+  if (hasParcelas(c)) return c.parcelas.every((p) => p.status === 'pago');
   if (!c.statusPagamento) return c.status !== 'pendente';
   return c.statusPagamento === 'pago';
 }
@@ -41,6 +39,10 @@ export function isCompraPaga(c) {
 export function isDespesaPaga(d) {
   return d.status !== 'pendente';
 }
+
+/* ==========================================================================
+   INICIALIZAÇÃO
+   ========================================================================== */
 
 export function initContas() {
   renderContas();
@@ -50,6 +52,10 @@ export function initContas() {
   });
 }
 
+/* ==========================================================================
+   DESDOBRAMENTO DE LANÇAMENTOS (PARCELA A PARCELA OU PAGAMENTO ÚNICO)
+   ========================================================================== */
+
 function getAllLancamentos() {
   const receber = [];
   const pagar = [];
@@ -57,10 +63,35 @@ function getAllLancamentos() {
 
   db.vendas.forEach((v) => {
     if (v.status === 'cancelado') return;
+
+    if (hasParcelas(v)) {
+      const totalN = v.parcelas.length;
+      v.parcelas.forEach((p, idx) => {
+        const pago = p.status === 'pago';
+        const parcLabel = totalN > 1 ? ` • Parcela ${p.numero || idx + 1}/${totalN}` : '';
+        const item = {
+          origem: 'venda',
+          id: v.id,
+          parcelaId: p.id,
+          tipo: 'entrada',
+          titulo: `${v.numero || 'Pedido'} • ${v.clienteNome || 'Cliente avulso'}${parcLabel}`,
+          sub: [v.canal || 'Direto', p.pagamento || v.pagamento || 'PIX', p.obs || ''].filter(Boolean).join(' • '),
+          previsao: p.vencimento || v.data || '',
+          dataBaixa: p.dataPagamento || p.vencimento || v.data || '',
+          valor: Number(p.valor) || 0,
+          pago,
+        };
+        if (pago) baixados.push(item);
+        else receber.push(item);
+      });
+      return;
+    }
+
     const pago = isVendaPaga(v);
     const item = {
       origem: 'venda',
       id: v.id,
+      parcelaId: '',
       tipo: 'entrada',
       titulo: `${v.numero || 'Pedido'} • ${v.clienteNome || 'Cliente avulso'}`,
       sub: `${v.canal || 'Direto'} • ${v.pagamento || 'PIX'}`,
@@ -75,10 +106,37 @@ function getAllLancamentos() {
 
   db.compras.forEach((c) => {
     if (c.status === 'cancelado') return;
+
+    if (hasParcelas(c)) {
+      const totalN = c.parcelas.length;
+      c.parcelas.forEach((p, idx) => {
+        const pago = p.status === 'pago';
+        const parcLabel = totalN > 1 ? ` • Parcela ${p.numero || idx + 1}/${totalN}` : '';
+        const item = {
+          origem: 'compra',
+          id: c.id,
+          parcelaId: p.id,
+          tipo: 'saida',
+          titulo: `Compra ${c.numero || ''} • ${c.fornecedorNome || 'Fornecedor'}${parcLabel}`.trim(),
+          sub: [c.categoria || 'Compras', p.pagamento || c.pagamento || 'PIX', p.obs || c.descricao || '—']
+            .filter(Boolean)
+            .join(' • '),
+          previsao: p.vencimento || c.data || '',
+          dataBaixa: p.dataPagamento || p.vencimento || c.data || '',
+          valor: Number(p.valor) || 0,
+          pago,
+        };
+        if (pago) baixados.push(item);
+        else pagar.push(item);
+      });
+      return;
+    }
+
     const pago = isCompraPaga(c);
     const item = {
       origem: 'compra',
       id: c.id,
+      parcelaId: '',
       tipo: 'saida',
       titulo: `Compra • ${c.fornecedorNome || 'Fornecedor'}`,
       sub: `${c.categoria || 'Compras'} • ${c.descricao || '—'}`,
@@ -96,6 +154,7 @@ function getAllLancamentos() {
     const item = {
       origem: 'despesa',
       id: d.id,
+      parcelaId: '',
       tipo: 'saida',
       titulo: `Despesa • ${d.descricao || 'Sem descrição'}`,
       sub: d.subcategoria ? `${d.categoria} › ${d.subcategoria}` : (d.categoria || 'Despesas'),
@@ -114,6 +173,10 @@ function getAllLancamentos() {
 
   return { receber, pagar, baixados };
 }
+
+/* ==========================================================================
+   RENDERIZAÇÃO PRINCIPAL
+   ========================================================================== */
 
 export function renderContas() {
   const container = document.getElementById('view-contas');
@@ -137,7 +200,7 @@ export function renderContas() {
     <header class="page-header">
       <div>
         <h1>Contas a Receber & Pagar</h1>
-        <p class="subtitle">Dê baixa nos pagamentos confirmados para que eles entrem no Balanço.</p>
+        <p class="subtitle">Dê baixa nas parcelas e pagamentos confirmados para que entrem no Balanço do mês correspondente.</p>
       </div>
     </header>
 
@@ -145,12 +208,12 @@ export function renderContas() {
       <div class="balanco-kpi-card">
         <span>A Receber (Vendas)</span>
         <strong class="text-positive">${formatBRL(totalReceber)}</strong>
-        <small>${receber.length} conta(s) em aberto</small>
+        <small>${receber.length} lançamento(s) em aberto</small>
       </div>
       <div class="balanco-kpi-card">
         <span>A Pagar (Compras + Despesas)</span>
         <strong class="text-negative">${formatBRL(totalPagar)}</strong>
-        <small>${pagar.length} conta(s) em aberto</small>
+        <small>${pagar.length} lançamento(s) em aberto</small>
       </div>
       <div class="balanco-kpi-card">
         <span>Em Atraso</span>
@@ -173,7 +236,7 @@ export function renderContas() {
       </div>
       <div class="search-box">
         <span class="material-symbols-rounded">search</span>
-        <input type="text" id="search-contas" placeholder="Buscar cliente, fornecedor ou pedido..." value="${esc(searchTerm)}" />
+        <input type="text" id="search-contas" placeholder="Buscar cliente, fornecedor, parcela ou pedido..." value="${esc(searchTerm)}" />
       </div>
     </div>
 
@@ -185,8 +248,8 @@ export function renderContas() {
         <table class="erp-table">
           <thead>
             <tr>
-              <th>${activeTab === 'baixados' ? 'Data da Baixa' : 'Previsão de Pagamento'}</th>
-              <th>Descrição / Origem</th>
+              <th>${activeTab === 'baixados' ? 'Data da Baixa' : 'Vencimento'}</th>
+              <th>Descrição / Parcela</th>
               <th>Valor</th>
               <th>Situação</th>
               <th style="text-align:right">Ação</th>
@@ -208,7 +271,7 @@ export function renderContas() {
                   <tr>
                     <td>
                       <div class="cell-main">${formatDateBR(item.pago ? item.dataBaixa : item.previsao)}</div>
-                      ${item.pago && item.previsao && item.previsao !== item.dataBaixa ? `<div class="cell-sub">Prev: ${formatDateBR(item.previsao)}</div>` : ''}
+                      ${item.pago && item.previsao && item.previsao !== item.dataBaixa ? `<div class="cell-sub">Venc: ${formatDateBR(item.previsao)}</div>` : ''}
                     </td>
                     <td>
                       <div class="cell-main">${esc(item.titulo)}</div>
@@ -223,11 +286,11 @@ export function renderContas() {
                     <td style="text-align:right">
                       ${
                         !item.pago
-                          ? `<button class="btn-baixa" data-baixa-origem="${esc(item.origem)}" data-baixa-id="${esc(item.id)}">
+                          ? `<button class="btn-baixa" data-baixa-origem="${esc(item.origem)}" data-baixa-id="${esc(item.id)}" data-baixa-prc="${esc(item.parcelaId || '')}">
                                <span class="material-symbols-rounded">check_circle</span>
                                Dar baixa
                              </button>`
-                          : `<button class="btn-secondary" style="padding:6px 11px; font-size:12px;" data-estornar-origem="${esc(item.origem)}" data-estornar-id="${esc(item.id)}">
+                          : `<button class="btn-secondary" style="padding:6px 11px; font-size:12px;" data-estornar-origem="${esc(item.origem)}" data-estornar-id="${esc(item.id)}" data-estornar-prc="${esc(item.parcelaId || '')}">
                                Estornar
                              </button>`
                       }
@@ -260,24 +323,30 @@ export function renderContas() {
   });
 
   container.querySelectorAll('[data-baixa-id]').forEach((btn) => {
-    btn.addEventListener('click', () => openBaixaModal(btn.dataset.baixaOrigem, btn.dataset.baixaId));
+    btn.addEventListener('click', () =>
+      openBaixaModal(btn.dataset.baixaOrigem, btn.dataset.baixaId, btn.dataset.baixaPrc || '')
+    );
   });
 
   container.querySelectorAll('[data-estornar-id]').forEach((btn) => {
     btn.addEventListener('click', async () => {
       const ok = await uiConfirm({
         title: 'Estornar lançamento',
-        message: 'Voltar esta conta para pendente? Ela sairá do Balanço até receber baixa novamente.',
+        message: 'Voltar este pagamento/parcela para pendente? Ele sairá do Balanço até receber baixa novamente.',
         confirmText: 'Estornar',
         danger: true,
       });
       if (!ok) return;
-      estornarConta(btn.dataset.estornarOrigem, btn.dataset.estornarId);
+      estornarConta(btn.dataset.estornarOrigem, btn.dataset.estornarId, btn.dataset.estornarPrc || '');
     });
   });
 }
 
-function openBaixaModal(origem, id) {
+/* ==========================================================================
+   BAIXA & ESTORNO (INDIVIDUAL POR PARCELA OU PEDIDO INTEIRO)
+   ========================================================================== */
+
+function openBaixaModal(origem, id, parcelaId = '') {
   const hoje = todayISO();
   const backdrop = document.createElement('div');
   backdrop.className = 'modal-backdrop';
@@ -316,15 +385,33 @@ function openBaixaModal(origem, id) {
     if (origem === 'venda') {
       const v = db.vendas.find((x) => x.id === id);
       if (v) {
-        v.statusPagamento = 'pago';
-        v.dataPagamento = dataPagamento;
+        if (parcelaId && hasParcelas(v)) {
+          const p = v.parcelas.find((x) => x.id === parcelaId);
+          if (p) {
+            p.status = 'pago';
+            p.dataPagamento = dataPagamento;
+          }
+          syncPedidoComParcelas(v);
+        } else {
+          v.statusPagamento = 'pago';
+          v.dataPagamento = dataPagamento;
+        }
       }
       renderVendas();
     } else if (origem === 'compra') {
       const c = db.compras.find((x) => x.id === id);
       if (c) {
-        c.statusPagamento = 'pago';
-        c.dataPagamento = dataPagamento;
+        if (parcelaId && hasParcelas(c)) {
+          const p = c.parcelas.find((x) => x.id === parcelaId);
+          if (p) {
+            p.status = 'pago';
+            p.dataPagamento = dataPagamento;
+          }
+          syncPedidoComParcelas(c);
+        } else {
+          c.statusPagamento = 'pago';
+          c.dataPagamento = dataPagamento;
+        }
       }
       renderCompras();
     } else if (origem === 'despesa') {
@@ -342,19 +429,37 @@ function openBaixaModal(origem, id) {
   });
 }
 
-function estornarConta(origem, id) {
+function estornarConta(origem, id, parcelaId = '') {
   if (origem === 'venda') {
     const v = db.vendas.find((x) => x.id === id);
     if (v) {
-      v.statusPagamento = 'pendente';
-      v.dataPagamento = '';
+      if (parcelaId && hasParcelas(v)) {
+        const p = v.parcelas.find((x) => x.id === parcelaId);
+        if (p) {
+          p.status = 'pendente';
+          p.dataPagamento = '';
+        }
+        syncPedidoComParcelas(v);
+      } else {
+        v.statusPagamento = 'pendente';
+        v.dataPagamento = '';
+      }
     }
     renderVendas();
   } else if (origem === 'compra') {
     const c = db.compras.find((x) => x.id === id);
     if (c) {
-      c.statusPagamento = 'pendente';
-      c.dataPagamento = '';
+      if (parcelaId && hasParcelas(c)) {
+        const p = c.parcelas.find((x) => x.id === parcelaId);
+        if (p) {
+          p.status = 'pendente';
+          p.dataPagamento = '';
+        }
+        syncPedidoComParcelas(c);
+      } else {
+        c.statusPagamento = 'pendente';
+        c.dataPagamento = '';
+      }
     }
     renderCompras();
   } else if (origem === 'despesa') {

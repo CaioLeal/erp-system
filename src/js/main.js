@@ -16,6 +16,7 @@ import { initDashboard, renderDashboard, renderAgenda } from './dashboard.js';
 import { initAuth } from './auth.js';
 import { initConta, renderConta } from './conta.js';
 import { initMotion, refreshSidebarIndicator, pulseTopBar } from './motion.js';
+import './selectpicker.js';
 
 // Inicia o motor de animações (já funciona também na tela de login)
 initMotion();

@@ -1,5 +1,5 @@
 /* ==========================================================================
-   VENDAS, PRODUTOS & CONTAS — STATUS PULSANTES, ITENS E ABA A RECEBER
+   VENDAS, PRODUTOS & CONTAS — STATUS PULSANTES E FILTROS
    ========================================================================== */
 
 .toolbar-filters {
@@ -52,11 +52,43 @@
   color: var(--negative);
 }
 
+/* ==========================================================================
+   MODAIS DE PEDIDOS — SCROLLBAR ENCAIXADA DENTRO DO CARD ARREDONDADO
+   ========================================================================== */
+
 .modal-card.modal-lg {
   max-width: 680px;
 }
 
-/* Lista de itens dentro do modal */
+.modal-card { scrollbar-width: none; -ms-overflow-style: none; }
+.modal-card::-webkit-scrollbar { display: none; }
+
+.modal-card::-webkit-scrollbar {
+  width: 11px;
+}
+
+.modal-card::-webkit-scrollbar-track {
+  background: transparent;
+  margin: 18px 0;
+}
+
+.modal-card::-webkit-scrollbar-thumb {
+  background: rgba(10, 12, 11, .16);
+  border: 3px solid transparent;
+  background-clip: content-box;
+  border-radius: 999px;
+}
+
+.modal-card::-webkit-scrollbar-thumb:hover {
+  background: rgba(10, 12, 11, .3);
+  border: 3px solid transparent;
+  background-clip: content-box;
+}
+
+/* ==========================================================================
+   ITENS DO PEDIDO & RESUMO FINANCEIRO
+   ========================================================================== */
+
 .order-items-box {
   margin-top: 16px;
   padding: 14px;
@@ -110,7 +142,6 @@
   box-shadow: 0 0 0 3px var(--accent-ring);
 }
 
-/* Resumo Bruto / Taxa / Líquido */
 .order-summary {
   margin-top: 16px;
   padding: 14px 16px;
@@ -146,7 +177,10 @@
 .order-summary strong.text-positive { color: var(--positive); }
 .order-summary strong.text-negative { color: var(--negative); }
 
-/* Botão inline de criar categoria */
+/* ==========================================================================
+   CATEGORIAS INLINE & BADGES DE PAGAMENTO
+   ========================================================================== */
+
 .cat-select-row {
   display: flex;
   gap: 6px;
@@ -179,7 +213,6 @@
   transform: scale(1.04);
 }
 
-/* Status Duplo (Entrega + Financeiro) */
 .status-stack {
   display: flex;
   flex-direction: column;
@@ -218,7 +251,10 @@
   font-weight: 600;
 }
 
-/* Contas a Receber & Pagar */
+/* ==========================================================================
+   CONTAS A RECEBER & PAGAR — KPIS, ABAS E BOTÃO DE BAIXA
+   ========================================================================== */
+
 .contas-kpis {
   display: grid;
   grid-template-columns: repeat(3, minmax(0, 1fr));
@@ -295,11 +331,309 @@
   transform: scale(.94);
 }
 
+/* ==========================================================================
+   ABAS & WIDGET DE PARCELAS ESTILO BLING (COMPRAS E VENDAS)
+   ========================================================================== */
+
+.order-tabs {
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+}
+
+.order-tab-count {
+  padding: 2px 7px;
+  border-radius: 999px;
+  font-size: 10.5px;
+  font-weight: 800;
+  background: rgba(10, 12, 11, .08);
+  color: inherit;
+}
+
+.parcelas-box {
+  padding: 14px;
+  border-radius: var(--radius-md);
+  background: var(--bg-card-subtle);
+  border: 1px solid var(--border-subtle);
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+
+.parcelas-gen-bar {
+  display: grid;
+  grid-template-columns: 1fr 1.2fr 1.1fr auto;
+  gap: 10px;
+  align-items: end;
+}
+
+.prc-gen-btn {
+  height: 41px;
+  padding: 0 14px;
+  white-space: nowrap;
+}
+
+.parcelas-list-head {
+  display: grid;
+  grid-template-columns: 44px 1.15fr 1fr 1fr .92fr 64px;
+  gap: 8px;
+  padding: 0 6px;
+  font-size: 10.5px;
+  font-weight: 700;
+  text-transform: uppercase;
+  letter-spacing: .05em;
+  color: var(--text-muted);
+}
+
+.parcelas-list {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  max-height: 250px;
+  overflow-y: auto;
+  padding-right: 2px;
+}
+
+.parcela-item {
+  border-radius: var(--radius-sm);
+  background: var(--bg-card);
+  border: 1px solid var(--border-subtle);
+  padding: 6px;
+  animation: rowSlideIn .24s var(--ease-smooth) both;
+  transition: border-color .2s ease, box-shadow .2s ease;
+}
+
+.parcela-item:focus-within {
+  border-color: rgba(1, 255, 95, .55);
+  box-shadow: 0 4px 14px -8px rgba(1, 255, 95, .4);
+}
+
+.parcela-row {
+  display: grid;
+  grid-template-columns: 44px 1.15fr 1fr 1fr .92fr 64px;
+  gap: 8px;
+  align-items: center;
+}
+
+.parcela-row input,
+.parcela-row select {
+  width: 100%;
+  padding: 8px 9px;
+  border: 1.5px solid var(--border-subtle);
+  border-radius: 8px;
+  background: var(--bg-card-subtle);
+  font-size: 12.5px;
+  outline: none;
+  transition: border-color .2s ease, box-shadow .2s ease, background .2s ease;
+}
+
+.parcela-row input:focus,
+.parcela-row select:focus {
+  border-color: var(--accent);
+  background: var(--bg-card);
+  box-shadow: 0 0 0 3px var(--accent-ring);
+}
+
+.parcela-row .dp-wrap .dp-input {
+  padding: 8px 34px 8px 9px;
+  font-size: 12.5px;
+}
+
+.prc-num {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  height: 28px;
+  border-radius: 8px;
+  background: var(--accent-soft);
+  color: var(--text-primary);
+  border: 1px solid rgba(1, 255, 95, .4);
+  font-family: var(--font-display);
+  font-size: 11px;
+  font-weight: 800;
+}
+
+.prc-actions {
+  display: flex;
+  align-items: center;
+  justify-content: flex-end;
+  gap: 2px;
+}
+
+.prc-actions .icon-btn {
+  width: 30px;
+  height: 30px;
+}
+
+.prc-actions .material-symbols-rounded {
+  font-size: 17px;
+}
+
+.prc-obs-btn.has-obs {
+  background: var(--accent-soft);
+  color: var(--accent-ink);
+}
+
+.prc-obs-btn.is-open {
+  background: var(--accent-gradient);
+  color: var(--on-accent);
+  box-shadow: 0 4px 10px -3px rgba(1, 255, 95, .5);
+}
+
+.prc-obs-row {
+  display: none;
+  align-items: center;
+  gap: 8px;
+  margin-top: 7px;
+  padding-top: 7px;
+  border-top: 1px dashed var(--border-subtle);
+}
+
+.prc-obs-row.open {
+  display: flex;
+  animation: viewAppleEnter .22s var(--ease-smooth) both;
+}
+
+.prc-obs-row .material-symbols-rounded {
+  font-size: 16px;
+  color: var(--text-muted);
+  flex-shrink: 0;
+  margin-left: 4px;
+}
+
+.prc-obs-input {
+  flex: 1;
+  min-width: 0;
+  padding: 7px 10px;
+  border: 1.5px solid var(--border-subtle);
+  border-radius: 8px;
+  background: var(--bg-card-subtle);
+  color: var(--text-primary);
+  font-size: 12px;
+  outline: none;
+  transition: border-color .2s ease, background .2s ease, box-shadow .2s ease;
+}
+
+.prc-obs-input:focus {
+  border-color: var(--accent);
+  background: var(--bg-card);
+  box-shadow: 0 0 0 3px var(--accent-ring);
+}
+
+.prc-status.is-pago {
+  background: var(--positive-bg);
+  color: var(--positive);
+  border-color: rgba(4, 120, 53, .25);
+  font-weight: 700;
+}
+
+.prc-status.is-pendente {
+  background: var(--warning-bg);
+  color: var(--warning);
+  border-color: rgba(180, 83, 9, .22);
+  font-weight: 700;
+}
+
+.parcelas-foot {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  flex-wrap: wrap;
+  padding-top: 4px;
+}
+
+.parcelas-diff {
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  flex-wrap: wrap;
+  font-size: 12px;
+  font-weight: 700;
+}
+
+.prc-hint {
+  font-weight: 500;
+  color: var(--text-muted);
+}
+
+.prc-ok {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  color: var(--positive);
+}
+
+.prc-ok .material-symbols-rounded {
+  font-size: 16px;
+}
+
+.prc-warn {
+  color: var(--negative);
+}
+
+.prc-fix-btn {
+  border: none;
+  padding: 4px 10px;
+  border-radius: 999px;
+  background: var(--negative-bg);
+  color: var(--negative);
+  font-size: 11px;
+  font-weight: 700;
+  cursor: pointer;
+  transition: transform .2s var(--ease-spring), filter .2s ease;
+}
+
+.prc-fix-btn.is-split {
+  background: var(--accent-soft);
+  color: var(--accent-ink);
+  border: 1px solid rgba(1, 255, 95, .45);
+}
+
+.prc-fix-btn:hover {
+  transform: scale(1.04);
+  filter: brightness(.96);
+}
+
+/* ==========================================================================
+   MEDIA QUERY — TABLETS (<= 780PX)
+   ========================================================================== */
+
 @media (max-width: 780px) {
   .contas-kpis {
     grid-template-columns: 1fr;
   }
 }
+
+/* ==========================================================================
+   MEDIA QUERY — PARCELAS MOBILE (<= 680PX)
+   ========================================================================== */
+
+@media (max-width: 680px) {
+  .parcelas-gen-bar {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+
+  .prc-gen-btn {
+    grid-column: 1 / -1;
+    width: 100%;
+  }
+
+  .parcelas-list-head {
+    display: none;
+  }
+
+  .parcela-row {
+    grid-template-columns: 44px 1fr 1fr;
+    gap: 7px;
+  }
+
+  .prc-actions {
+    justify-self: end;
+  }
+}
+
+/* ==========================================================================
+   MEDIA QUERY — ITENS & RESUMO MOBILE (<= 600PX)
+   ========================================================================== */
 
 @media (max-width: 600px) {
   .order-item-row {

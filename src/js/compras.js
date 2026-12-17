@@ -1,5 +1,5 @@
 /* ==========================================================================
-   PEDIDOS DE COMPRA — PDF, PREVISÃO DE ENTREGA/PAGAMENTO, FINANCEIRO E DIALOGS
+   PEDIDOS DE COMPRA — ESTILO BLING COM PARCELAS, PDF E CONTAS A PAGAR
    ========================================================================== */
 
 import { db, saveState, uid, formatBRL, getCategorias, addCategoriaOuSub } from './store.js';
@@ -7,7 +7,12 @@ import { attachAutocomplete, attachMoneyMask, parseMoney } from './masks.js';
 import { esc } from './security.js';
 import { exportCompraPDF } from './pdf.js';
 import { uiConfirm, uiPrompt } from './dialogs.js';
+import { hasParcelas, resumirParcelas, syncPedidoComParcelas, mountParcelasWidget, todayISO } from './parcelas.js';
 import './datepicker.js';
+
+/* ==========================================================================
+   ESTADO DOS FILTROS & MAPAS DE STATUS
+   ========================================================================== */
 
 let searchTerm = '';
 let filterPay = 'todos';
@@ -20,10 +25,14 @@ const COMPRA_STATUS_MAP = {
 
 const COMPRA_PAY_MAP = {
   pendente: { label: 'A pagar', cls: 'pay-pendente' },
+  parcial: { label: 'Parcial', cls: 'pay-parcial' },
   pago: { label: 'Pago', cls: 'pay-pago' },
 };
 
+const FORMAS_PAGAMENTO = ['PIX', 'Dinheiro', 'Cartão', 'Boleto', 'Transferência'];
+
 function getCompraPayStatus(c) {
+  if (hasParcelas(c)) return resumirParcelas(c.parcelas).statusPagamento;
   if (c.statusPagamento) return c.statusPagamento;
   return c.status === 'pendente' ? 'pendente' : 'pago';
 }
@@ -32,6 +41,10 @@ function formatDateBR(iso) {
   if (!iso) return '—';
   return iso.split('-').reverse().join('/');
 }
+
+/* ==========================================================================
+   INICIALIZAÇÃO & RENDERIZAÇÃO PRINCIPAL
+   ========================================================================== */
 
 export function initCompras() {
   renderCompras();
@@ -57,7 +70,7 @@ export function renderCompras() {
     <header class="page-header">
       <div>
         <h1>Pedidos de Compra</h1>
-        <p class="subtitle">Compras de insumos, previsões de entrega, PDF e lançamentos em A Pagar.</p>
+        <p class="subtitle">Compras de insumos com parcelamento, previsões de entrega, PDF e lançamento automático em A Pagar.</p>
       </div>
       <button class="btn-primary" id="btn-nova-compra">+ Novo pedido de compra</button>
     </header>
@@ -86,7 +99,7 @@ export function renderCompras() {
               <th>Pedido / Datas</th>
               <th>Fornecedor / Itens</th>
               <th>Categoria</th>
-              <th>Total</th>
+              <th>Total / Parcelas</th>
               <th>Entrega / Financeiro</th>
               <th style="text-align:right">Ações</th>
             </tr>
@@ -99,6 +112,11 @@ export function renderCompras() {
                 const pay = COMPRA_PAY_MAP[payKey] || COMPRA_PAY_MAP.pago;
                 const prevEnt = c.dataPrevisaoEntrega || c.dataEntrega;
                 const showPrev = prevEnt && prevEnt !== c.data;
+                const prcInfo = hasParcelas(c) ? resumirParcelas(c.parcelas) : null;
+                const payLabel = prcInfo && prcInfo.total > 1
+                  ? `${pay.label} (${prcInfo.pagas}/${prcInfo.total})`
+                  : pay.label;
+
                 return `
                   <tr>
                     <td>
@@ -111,11 +129,18 @@ export function renderCompras() {
                       <div class="cell-sub">${esc(c.descricao || '—')}</div>
                     </td>
                     <td><span class="badge">${esc(c.categoria)}</span></td>
-                    <td><strong class="text-negative">${formatBRL(c.total)}</strong></td>
+                    <td>
+                      <strong class="text-negative">${formatBRL(c.total)}</strong>
+                      ${
+                        prcInfo && prcInfo.total > 1
+                          ? `<div class="cell-sub">${prcInfo.total}x • ${esc(c.pagamento || 'PIX')}</div>`
+                          : `<div class="cell-sub">${esc(c.pagamento || 'PIX')}</div>`
+                      }
+                    </td>
                     <td>
                       <div class="status-stack">
                         <span class="status-badge ${st.cls}">${st.label}</span>
-                        ${c.status !== 'cancelado' ? `<span class="pay-badge ${pay.cls}">${pay.label}</span>` : ''}
+                        ${c.status !== 'cancelado' ? `<span class="pay-badge ${pay.cls}">${payLabel}</span>` : ''}
                       </div>
                     </td>
                     <td>
@@ -188,8 +213,12 @@ export function renderCompras() {
   });
 }
 
+/* ==========================================================================
+   MODAL DE PEDIDO DE COMPRA (2 ABAS: DADOS DA COMPRA | PAGAMENTO & PARCELAS)
+   ========================================================================== */
+
 function openCompraModal(compra = null) {
-  const hoje = new Date().toISOString().slice(0, 10);
+  const hoje = todayISO();
   let descontoTipo = compra?.descontoTipo || 'R$';
   let selectedFornId = compra?.fornecedorId || '';
   const statusInicial = compra?.status || 'pendente';
@@ -203,85 +232,121 @@ function openCompraModal(compra = null) {
   const backdrop = document.createElement('div');
   backdrop.className = 'modal-backdrop';
   backdrop.innerHTML = `
-    <div class="modal-card modal-lg">
+    <div class="modal-card modal-lg cad-modal-card">
       <div class="modal-header">
-        <h2>${compra ? `Editar compra ${esc(compra.numero || '')}` : 'Novo pedido de compra'}</h2>
+        <div>
+          <h2>${compra ? `Editar compra ${esc(compra.numero || '')}` : 'Novo pedido de compra'}</h2>
+          <p class="cad-modal-sub">Defina fornecedor, valores e divida o pagamento em quantas parcelas precisar.</p>
+        </div>
         <button class="icon-btn" id="close-modal"><span class="material-symbols-rounded">close</span></button>
       </div>
+
+      <div class="cad-tabs order-tabs" role="tablist">
+        <button type="button" class="cad-tab active" data-cmp-tab="dados">
+          <span class="material-symbols-rounded">shopping_cart</span>
+          <span>Dados da Compra</span>
+        </button>
+        <button type="button" class="cad-tab" data-cmp-tab="parcelas">
+          <span class="material-symbols-rounded">calendar_month</span>
+          <span>Pagamento & Parcelas</span>
+          <span class="order-tab-count" id="cmp-tab-prc-badge">${hasParcelas(compra) ? `${compra.parcelas.length}x` : '1x'}</span>
+        </button>
+      </div>
+
       <form id="form-compra">
-        <div class="form-grid">
-          <div class="form-field full">
-            <label>Fornecedor *</label>
-            <input name="fornecedorNome" id="compra-forn-input" autocomplete="off" required value="${esc(compra?.fornecedorNome || '')}" placeholder="Digite nome ou nome fantasia..." />
-          </div>
-          <div class="form-field">
-            <label>Data da compra *</label>
-            <input name="data" type="date" value="${dataCompraIni}" required />
-          </div>
-          <div class="form-field">
-            <label>Previsão de entrega</label>
-            <input name="dataPrevisaoEntrega" type="date" value="${dataPrevEntIni}" />
-          </div>
-          <div class="form-field">
-            <label>Data de entrega efetiva (opcional)</label>
-            <input name="dataEntrega" id="compra-data-entrega" type="date" value="${dataEntIni}" />
-          </div>
-          <div class="form-field">
-            <label>Previsão de pagamento</label>
-            <input name="dataPrevisaoPagamento" type="date" value="${dataPrevPagIni}" />
-          </div>
-          <div class="form-field">
-            <label>Categoria</label>
-            <div class="cat-select-row">
-              <select name="categoria" id="compra-categoria"></select>
-              <button type="button" class="btn-mini-add" id="btn-compra-add-cat" title="Criar categoria">+ Nova</button>
+        <!-- ABA 1: DADOS DA COMPRA -->
+        <div class="cad-tab-panel active" data-cmp-panel="dados">
+          <div class="form-grid">
+            <div class="form-field full">
+              <label>Fornecedor *</label>
+              <input name="fornecedorNome" id="compra-forn-input" autocomplete="off" required value="${esc(compra?.fornecedorNome || '')}" placeholder="Digite nome ou nome fantasia..." />
             </div>
-          </div>
-          <div class="form-field">
-            <label>Forma de pagamento</label>
-            <select name="pagamento" id="compra-pagamento">
-              ${['PIX', 'Dinheiro', 'Cartão', 'Boleto']
-                .map((opt) => `<option value="${opt}" ${(compra?.pagamento || 'PIX') === opt ? 'selected' : ''}>${opt}</option>`)
-                .join('')}
-            </select>
-          </div>
-          <div class="form-field full">
-            <label>Descrição dos itens *</label>
-            <input name="descricao" required value="${esc(compra?.descricao || '')}" placeholder="Ex: 10kg alho + 50 potes" />
-          </div>
-          <div class="form-field">
-            <label>Status da entrega</label>
-            <select name="status" id="compra-status-select">
-              ${Object.entries(COMPRA_STATUS_MAP)
-                .map(([k, v]) => `<option value="${k}" ${statusInicial === k ? 'selected' : ''}>${v.label}</option>`)
-                .join('')}
-            </select>
-          </div>
-          <div class="form-field">
-            <label>Pagamento (vai p/ A Pagar se pendente)</label>
-            <select name="statusPagamento">
-              <option value="pendente" ${payInicial === 'pendente' ? 'selected' : ''}>A pagar (lançar em Contas)</option>
-              <option value="pago" ${payInicial === 'pago' ? 'selected' : ''}>Já pago (entra no Balanço)</option>
-            </select>
-          </div>
-          <div class="form-field">
-            <label>Valor bruto</label>
-            <input id="compra-bruto" type="text" value="${compra?.bruto ?? 0}" />
-          </div>
-          <div class="form-field">
-            <label>Desconto</label>
-            <div class="input-toggle-group">
-              <input id="compra-desconto" type="text" value="${compra?.descontoValor ?? 0}" />
-              <div class="unit-toggle" id="toggle-compra-desc">
-                <button type="button" data-unit="R$" class="${descontoTipo === 'R$' ? 'active' : ''}">R$</button>
-                <button type="button" data-unit="%" class="${descontoTipo === '%' ? 'active' : ''}">%</button>
+            <div class="form-field">
+              <label>Data da compra *</label>
+              <input name="data" id="compra-data" type="date" value="${dataCompraIni}" required />
+            </div>
+            <div class="form-field">
+              <label>Previsão de entrega</label>
+              <input name="dataPrevisaoEntrega" type="date" value="${dataPrevEntIni}" />
+            </div>
+            <div class="form-field">
+              <label>Data de entrega efetiva (opcional)</label>
+              <input name="dataEntrega" id="compra-data-entrega" type="date" value="${dataEntIni}" />
+            </div>
+            <div class="form-field">
+              <label>Categoria</label>
+              <div class="cat-select-row">
+                <select name="categoria" id="compra-categoria"></select>
+                <button type="button" class="btn-mini-add" id="btn-compra-add-cat" title="Criar categoria">+ Nova</button>
               </div>
+            </div>
+            <div class="form-field full">
+              <label>Descrição dos itens *</label>
+              <input name="descricao" required value="${esc(compra?.descricao || '')}" placeholder="Ex: 10kg alho + 50 potes" />
+            </div>
+            <div class="form-field">
+              <label>Status da entrega</label>
+              <select name="status" id="compra-status-select">
+                ${Object.entries(COMPRA_STATUS_MAP)
+                  .map(([k, v]) => `<option value="${k}" ${statusInicial === k ? 'selected' : ''}>${v.label}</option>`)
+                  .join('')}
+              </select>
+            </div>
+            <div class="form-field">
+              <label>Valor bruto</label>
+              <input id="compra-bruto" type="text" value="${compra?.bruto ?? 0}" />
+            </div>
+            <div class="form-field">
+              <label>Desconto</label>
+              <div class="input-toggle-group">
+                <input id="compra-desconto" type="text" value="${compra?.descontoValor ?? 0}" />
+                <div class="unit-toggle" id="toggle-compra-desc">
+                  <button type="button" data-unit="R$" class="${descontoTipo === 'R$' ? 'active' : ''}">R$</button>
+                  <button type="button" data-unit="%" class="${descontoTipo === '%' ? 'active' : ''}">%</button>
+                </div>
+              </div>
+            </div>
+            <div class="form-field">
+              <label>Frete / Outros custos (opcional)</label>
+              <input id="compra-frete" type="text" value="${compra?.frete ?? 0}" />
+            </div>
+            <div class="form-field full">
+              <label>Observações da compra (opcional)</label>
+              <textarea name="obs" rows="2" placeholder="Nº do pedido no fornecedor, lote, detalhes da entrega...">${esc(compra?.obs || '')}</textarea>
             </div>
           </div>
         </div>
 
-        <div class="order-summary" style="grid-template-columns: 1fr 1fr;">
+        <!-- ABA 2: PAGAMENTO & PARCELAS -->
+        <div class="cad-tab-panel" data-cmp-panel="parcelas">
+          <div class="form-grid" style="margin-bottom: 14px;">
+            <div class="form-field">
+              <label>Forma de pagamento padrão</label>
+              <select name="pagamento" id="compra-pagamento">
+                ${FORMAS_PAGAMENTO
+                  .map((opt) => `<option value="${opt}" ${(compra?.pagamento || 'PIX') === opt ? 'selected' : ''}>${opt}</option>`)
+                  .join('')}
+              </select>
+            </div>
+            <div class="form-field" id="compra-pay-single-wrap">
+              <label>Pagamento (se não usar parcelas)</label>
+              <select name="statusPagamento" id="compra-status-pag">
+                <option value="pendente" ${payInicial !== 'pago' ? 'selected' : ''}>A pagar (lançar em Contas)</option>
+                <option value="pago" ${payInicial === 'pago' ? 'selected' : ''}>Já pago (entra no Balanço)</option>
+              </select>
+            </div>
+            <div class="form-field full" id="compra-prev-pag-wrap">
+              <label>Previsão de pagamento (à vista)</label>
+              <input name="dataPrevisaoPagamento" id="compra-prev-pag" type="date" value="${dataPrevPagIni}" />
+            </div>
+          </div>
+
+          <div id="compra-parcelas-mount"></div>
+        </div>
+
+        <div class="order-summary">
           <div><span>Desconto</span><strong id="compra-sum-desc">R$ 0,00</strong></div>
+          <div><span>Parcelamento</span><strong id="compra-sum-prc">À vista</strong></div>
           <div><span>Total da compra</span><strong class="text-negative" id="compra-sum-total">R$ 0,00</strong></div>
         </div>
 
@@ -308,13 +373,30 @@ function openCompraModal(compra = null) {
   backdrop.addEventListener('click', (e) => { if (e.target === backdrop) close(); });
   backdrop.querySelector('#btn-modal-compra-pdf')?.addEventListener('click', () => exportCompraPDF(compra));
 
+  /* ---------- Navegação entre abas ---------- */
+  const tabs = backdrop.querySelectorAll('[data-cmp-tab]');
+  const panels = backdrop.querySelectorAll('[data-cmp-panel]');
+  tabs.forEach((tab) => {
+    tab.addEventListener('click', () => {
+      const target = tab.dataset.cmpTab;
+      tabs.forEach((t) => t.classList.toggle('active', t === tab));
+      panels.forEach((p) => p.classList.toggle('active', p.dataset.cmpPanel === target));
+    });
+  });
+
   const fornInput = backdrop.querySelector('#compra-forn-input');
   const catSelect = backdrop.querySelector('#compra-categoria');
   const pagSelect = backdrop.querySelector('#compra-pagamento');
   const brutoInput = backdrop.querySelector('#compra-bruto');
   const descInput = backdrop.querySelector('#compra-desconto');
+  const freteInput = backdrop.querySelector('#compra-frete');
   const statusSelect = backdrop.querySelector('#compra-status-select');
   const dataEntregaInput = backdrop.querySelector('#compra-data-entrega');
+  const dataPrevPagInput = backdrop.querySelector('#compra-prev-pag');
+  const singlePayWrap = backdrop.querySelector('#compra-pay-single-wrap');
+  const prevPagWrap = backdrop.querySelector('#compra-prev-pag-wrap');
+  const tabBadge = backdrop.querySelector('#cmp-tab-prc-badge');
+  const sumPrcEl = backdrop.querySelector('#compra-sum-prc');
 
   fornInput.addEventListener('input', () => {
     selectedFornId = '';
@@ -365,17 +447,22 @@ function openCompraModal(compra = null) {
     }
   );
 
+  let prcWidget = null;
+
   function calc() {
     const bruto = parseMoney(brutoInput.value);
     const dVal = parseMoney(descInput.value);
+    const frete = parseMoney(freteInput.value);
     const desconto = descontoTipo === '%' ? (bruto * dVal) / 100 : dVal;
-    const total = Math.max(0, bruto - desconto);
+    const total = Math.max(0, bruto - desconto + frete);
     backdrop.querySelector('#compra-sum-desc').textContent = formatBRL(desconto);
     backdrop.querySelector('#compra-sum-total').textContent = formatBRL(total);
-    return { bruto, desconto, descontoValor: dVal, total };
+    prcWidget?.refreshDiff();
+    return { bruto, desconto, descontoValor: dVal, frete, total };
   }
 
   attachMoneyMask(brutoInput, calc);
+  attachMoneyMask(freteInput, calc);
 
   const formatDesc = () => {
     const val = parseMoney(descInput.value);
@@ -399,12 +486,36 @@ function openCompraModal(compra = null) {
     });
   });
 
+  /* ---------- Widget de Parcelas ---------- */
+  prcWidget = mountParcelasWidget(backdrop.querySelector('#compra-parcelas-mount'), {
+    parcelasIniciais: compra?.parcelas || [],
+    getTotal: () => {
+      const bruto = parseMoney(brutoInput.value);
+      const dVal = parseMoney(descInput.value);
+      const frete = parseMoney(freteInput.value);
+      const desconto = descontoTipo === '%' ? (bruto * dVal) / 100 : dVal;
+      return Math.max(0, bruto - desconto + frete);
+    },
+    getPagamentoPadrao: () => pagSelect.value || 'PIX',
+    getDataBase: () => dataPrevPagInput.value || hoje,
+    formasPagamento: FORMAS_PAGAMENTO,
+    onChange: (list) => {
+      const n = list.length;
+      if (tabBadge) tabBadge.textContent = n > 0 ? `${n}x` : '1x';
+      if (sumPrcEl) sumPrcEl.textContent = n > 1 ? `${n} parcelas` : 'À vista';
+      const usingPrc = n > 0;
+      if (singlePayWrap) singlePayWrap.style.display = usingPrc ? 'none' : '';
+      if (prevPagWrap) prevPagWrap.style.display = usingPrc ? 'none' : '';
+    },
+  });
+
   calc();
 
   backdrop.querySelector('#form-compra').addEventListener('submit', (e) => {
     e.preventDefault();
     const raw = Object.fromEntries(new FormData(e.target));
     const t = calc();
+    const parcelasList = prcWidget.getParcelas();
 
     const isPago = raw.statusPagamento === 'pago';
     const dataPagamento = isPago
@@ -422,14 +533,21 @@ function openCompraModal(compra = null) {
       dataPrevisaoPagamento: raw.dataPrevisaoPagamento || raw.data,
       dataPagamento,
       descricao: raw.descricao.trim(),
+      obs: (raw.obs || '').trim(),
       status: raw.status,
       statusPagamento: raw.statusPagamento,
       descontoTipo,
       descontoValor: t.descontoValor,
       desconto: t.desconto,
+      frete: t.frete,
       bruto: t.bruto,
       total: t.total,
+      parcelas: parcelasList.length > 0 ? parcelasList : [],
     };
+
+    if (payload.parcelas.length > 0) {
+      syncPedidoComParcelas(payload);
+    }
 
     if (compra) {
       Object.assign(compra, payload);

@@ -1,5 +1,5 @@
 /* ==========================================================================
-   PEDIDOS DE VENDA — VENDEDORES, COMISSÃO, PDF E INTEGRAÇÃO FINANCEIRA
+   PEDIDOS DE VENDA — PARCELAS ESTILO BLING, VENDEDORES, COMISSÃO E PDF
    ========================================================================== */
 
 import { db, saveState, uid, formatBRL } from './store.js';
@@ -7,7 +7,12 @@ import { attachAutocomplete, attachMoneyMask, parseMoney } from './masks.js';
 import { esc } from './security.js';
 import { exportVendaPDF } from './pdf.js';
 import { uiConfirm } from './dialogs.js';
+import { hasParcelas, resumirParcelas, syncPedidoComParcelas, mountParcelasWidget, todayISO } from './parcelas.js';
 import './datepicker.js';
+
+/* ==========================================================================
+   ESTADO DOS FILTROS & MAPAS DE STATUS
+   ========================================================================== */
 
 let searchTerm = '';
 let filterCanal = 'todos';
@@ -23,12 +28,15 @@ const STATUS_MAP = {
 
 const PAY_STATUS_MAP = {
   pendente: { label: 'A receber', cls: 'pay-pendente' },
+  parcial: { label: 'Parcial', cls: 'pay-parcial' },
   pago: { label: 'Recebido', cls: 'pay-pago' },
 };
 
+const FORMAS_PAGAMENTO = ['PIX', 'Dinheiro', 'Cartão', 'Boleto', 'Repasse App'];
+
 function getVendaPayStatus(v) {
+  if (hasParcelas(v)) return resumirParcelas(v.parcelas).statusPagamento;
   if (v.statusPagamento) return v.statusPagamento;
-  // Pedidos antigos (já concluídos) continuam aparecendo como recebidos
   return v.status === 'cancelado' ? 'pendente' : 'pago';
 }
 
@@ -36,6 +44,10 @@ function formatDateBR(iso) {
   if (!iso) return '—';
   return iso.split('-').reverse().join('/');
 }
+
+/* ==========================================================================
+   INICIALIZAÇÃO & RENDERIZAÇÃO PRINCIPAL
+   ========================================================================== */
 
 export function initVendas() {
   renderVendas();
@@ -63,7 +75,7 @@ export function renderVendas() {
     <header class="page-header">
       <div>
         <h1>Pedidos de Venda</h1>
-        <p class="subtitle">Encomendas, previsões de entrega, vendedores, PDF e lançamentos em A Receber.</p>
+        <p class="subtitle">Encomendas, parcelamento, previsões de entrega, vendedores, PDF e lançamentos em A Receber.</p>
       </div>
       <button class="btn-primary" id="btn-nova-venda">+ Novo pedido</button>
     </header>
@@ -119,6 +131,11 @@ export function renderVendas() {
                 const pay = PAY_STATUS_MAP[payKey] || PAY_STATUS_MAP.pago;
                 const prevEnt = v.dataPrevisaoEntrega || v.dataEntrega;
                 const showPrev = prevEnt && prevEnt !== v.data;
+                const prcInfo = hasParcelas(v) ? resumirParcelas(v.parcelas) : null;
+                const payLabel = prcInfo && prcInfo.total > 1
+                  ? `${pay.label} (${prcInfo.pagas}/${prcInfo.total})`
+                  : pay.label;
+
                 return `
                   <tr>
                     <td>
@@ -130,6 +147,7 @@ export function renderVendas() {
                       <div class="cell-main">${esc(v.clienteNome || 'Cliente avulso')}</div>
                       <div class="cell-sub">
                         ${v.itens?.length || 0} item(ns) • ${esc(v.pagamento || 'PIX')}
+                        ${prcInfo && prcInfo.total > 1 ? ` (${prcInfo.total}x)` : ''}
                         ${v.vendedorNome ? ` • Vend: <strong>${esc(v.vendedorNome)}</strong>` : ''}
                       </div>
                     </td>
@@ -144,7 +162,7 @@ export function renderVendas() {
                     <td>
                       <div class="status-stack">
                         <span class="status-badge ${st.cls}">${st.label}</span>
-                        ${v.status !== 'cancelado' ? `<span class="pay-badge ${pay.cls}">${pay.label}</span>` : ''}
+                        ${v.status !== 'cancelado' ? `<span class="pay-badge ${pay.cls}">${payLabel}</span>` : ''}
                       </div>
                     </td>
                     <td>
@@ -237,18 +255,35 @@ export function renderVendas() {
   });
 }
 
+/* ==========================================================================
+   HELPERS DE ITEM DE PRODUTO
+   ========================================================================== */
+
+function getProdutosAtivos() {
+  const ativos = (db.produtos || []).filter((p) => p.ativo !== false);
+  return ativos.length > 0 ? ativos : (db.produtos || []);
+}
+
 function buildItemFromProd(prod, canal = 'Direto') {
   return {
     produtoId: prod?.id || '',
     produtoNome: prod?.nome || '',
+    sku: prod?.sku || '',
+    unidade: prod?.unidade || 'UN',
     qtd: 1,
     precoUnit: canal === 'Direto' ? Number(prod?.precoDireto) || 0 : Number(prod?.precoApp || prod?.precoDireto) || 0,
     custoUnit: Number(prod?.custo) || 0,
   };
 }
 
+/* ==========================================================================
+   MODAL DE PEDIDO DE VENDA (2 ABAS: DADOS & ITENS | PAGAMENTO & PARCELAS)
+   ========================================================================== */
+
 export function openVendaModal(venda = null, isCopy = false) {
-  const hoje = new Date().toISOString().slice(0, 10);
+  const hoje = todayISO();
+  const isEdit = Boolean(venda && !isCopy);
+  const prodsAtivos = getProdutosAtivos();
 
   const itens = venda?.itens?.length
     ? structuredClone(venda.itens).map((it) => {
@@ -257,16 +292,20 @@ export function openVendaModal(venda = null, isCopy = false) {
           return {
             ...it,
             produtoNome: prodAtual.nome,
+            sku: prodAtual.sku || '',
+            unidade: prodAtual.unidade || 'UN',
             custoUnit: Number(prodAtual.custo) || 0,
           };
         }
         return {
           ...it,
           produtoNome: it.produtoNome || prodAtual?.nome || 'Produto',
+          sku: it.sku || prodAtual?.sku || '',
+          unidade: it.unidade || prodAtual?.unidade || 'UN',
           custoUnit: it.custoUnit !== undefined ? Number(it.custoUnit) : Number(prodAtual?.custo) || 0,
         };
       })
-    : [buildItemFromProd(db.produtos[0], 'Direto')];
+    : [buildItemFromProd(prodsAtivos[0], 'Direto')];
 
   let descontoTipo = venda?.descontoTipo || 'R$';
   let taxaTipo = venda?.taxaTipo || 'R$';
@@ -275,140 +314,171 @@ export function openVendaModal(venda = null, isCopy = false) {
   let selectedClienteId = venda?.clienteId || '';
   let selectedVendedorId = venda?.vendedorId || '';
 
-  const statusInicial = !isCopy && venda?.status ? venda.status : 'aberto';
-  const payInicial = !isCopy && venda ? getVendaPayStatus(venda) : 'pendente';
+  const statusInicial = isEdit && venda?.status ? venda.status : 'aberto';
+  const payInicial = isEdit && venda ? getVendaPayStatus(venda) : 'pendente';
 
-  const dataPedidoIni = !isCopy && venda?.data ? venda.data : hoje;
-  const dataPrevEntregaIni = !isCopy && venda ? (venda.dataPrevisaoEntrega || venda.dataEntrega || venda.data || hoje) : hoje;
-  const dataEntregaIni = !isCopy && venda?.dataEntrega ? venda.dataEntrega : '';
-  const dataPrevPagIni = !isCopy && venda ? (venda.dataPrevisaoPagamento || venda.dataPrevisaoEntrega || venda.data || hoje) : hoje;
+  const dataPedidoIni = isEdit && venda?.data ? venda.data : hoje;
+  const dataPrevEntregaIni = isEdit && venda ? (venda.dataPrevisaoEntrega || venda.dataEntrega || venda.data || hoje) : hoje;
+  const dataEntregaIni = isEdit && venda?.dataEntrega ? venda.dataEntrega : '';
+  const dataPrevPagIni = isEdit && venda ? (venda.dataPrevisaoPagamento || venda.dataPrevisaoEntrega || venda.data || hoje) : hoje;
   const temVendedorIni = Boolean(venda?.vendedorNome);
+  const parcelasIni = isEdit && hasParcelas(venda) ? venda.parcelas : [];
 
   const backdrop = document.createElement('div');
   backdrop.className = 'modal-backdrop';
   backdrop.innerHTML = `
-    <div class="modal-card modal-lg">
+    <div class="modal-card modal-lg cad-modal-card">
       <div class="modal-header">
-        <h2>${venda && !isCopy ? `Editar ${esc(venda.numero)}` : 'Novo pedido de venda'}</h2>
+        <div>
+          <h2>${isEdit ? `Editar ${esc(venda.numero)}` : 'Novo pedido de venda'}</h2>
+          <p class="cad-modal-sub">Configure itens, comissões e divida o recebimento em quantas parcelas precisar.</p>
+        </div>
         <button class="icon-btn" id="close-modal"><span class="material-symbols-rounded">close</span></button>
       </div>
+
+      <div class="cad-tabs order-tabs" role="tablist">
+        <button type="button" class="cad-tab active" data-vnd-tab="dados">
+          <span class="material-symbols-rounded">shopping_bag</span>
+          <span>Dados & Itens</span>
+        </button>
+        <button type="button" class="cad-tab" data-vnd-tab="parcelas">
+          <span class="material-symbols-rounded">calendar_month</span>
+          <span>Pagamento & Parcelas</span>
+          <span class="order-tab-count" id="vnd-tab-prc-badge">${parcelasIni.length > 0 ? `${parcelasIni.length}x` : '1x'}</span>
+        </button>
+      </div>
+
       <form id="form-venda">
-        <div class="form-grid">
-          <div class="form-field">
-            <label>Cliente *</label>
-            <input name="clienteNome" id="venda-cliente-input" autocomplete="off" value="${esc(venda?.clienteNome || '')}" placeholder="Digite nome ou apelido..." required />
-          </div>
-          <div class="form-field">
-            <label>Vendedor (opcional)</label>
-            <input name="vendedorNome" id="venda-vendedor-input" autocomplete="off" value="${esc(venda?.vendedorNome || '')}" placeholder="Deixe vazio se venda própria..." />
-          </div>
+        <!-- ABA 1: DADOS & ITENS -->
+        <div class="cad-tab-panel active" data-vnd-panel="dados">
+          <div class="form-grid">
+            <div class="form-field">
+              <label>Cliente *</label>
+              <input name="clienteNome" id="venda-cliente-input" autocomplete="off" value="${esc(venda?.clienteNome || '')}" placeholder="Digite nome ou apelido..." required />
+            </div>
+            <div class="form-field">
+              <label>Vendedor (opcional)</label>
+              <input name="vendedorNome" id="venda-vendedor-input" autocomplete="off" value="${esc(venda?.vendedorNome || '')}" placeholder="Deixe vazio se venda própria..." />
+            </div>
 
-          <div class="form-field full" id="field-comissao" style="${temVendedorIni ? '' : 'display:none;'}">
-            <label>Comissão do vendedor (% sobre o líquido ou valor fixo R$)</label>
-            <div class="input-toggle-group">
-              <input id="venda-comissao" type="text" value="${venda?.comissaoValor ?? 0}" />
-              <div class="unit-toggle" id="toggle-comissao">
-                <button type="button" data-unit="%" class="${comissaoTipo === '%' ? 'active' : ''}">%</button>
-                <button type="button" data-unit="R$" class="${comissaoTipo === 'R$' ? 'active' : ''}">R$</button>
+            <div class="form-field full" id="field-comissao" style="${temVendedorIni ? '' : 'display:none;'}">
+              <label>Comissão do vendedor (% sobre o líquido ou valor fixo R$)</label>
+              <div class="input-toggle-group">
+                <input id="venda-comissao" type="text" value="${venda?.comissaoValor ?? 0}" />
+                <div class="unit-toggle" id="toggle-comissao">
+                  <button type="button" data-unit="%" class="${comissaoTipo === '%' ? 'active' : ''}">%</button>
+                  <button type="button" data-unit="R$" class="${comissaoTipo === 'R$' ? 'active' : ''}">R$</button>
+                </div>
+              </div>
+            </div>
+
+            <div class="form-field">
+              <label>Data do pedido *</label>
+              <input name="data" type="date" value="${dataPedidoIni}" required />
+            </div>
+            <div class="form-field">
+              <label>Previsão de entrega</label>
+              <input name="dataPrevisaoEntrega" type="date" value="${dataPrevEntregaIni}" />
+            </div>
+
+            <div class="form-field">
+              <label>Data de entrega efetiva (opcional)</label>
+              <input name="dataEntrega" id="venda-data-entrega" type="date" value="${dataEntregaIni}" />
+            </div>
+            <div class="form-field">
+              <label>Status do pedido</label>
+              <select name="status" id="venda-status-select">
+                ${Object.entries(STATUS_MAP)
+                  .map(([k, v]) => `<option value="${k}" ${statusInicial === k ? 'selected' : ''}>${v.label}</option>`)
+                  .join('')}
+              </select>
+            </div>
+
+            <div class="form-field">
+              <label>Canal de venda</label>
+              <select name="canal" id="venda-canal">
+                ${['Direto', 'iFood', 'Keeta', '99Food']
+                  .map((opt) => `<option value="${opt}" ${venda?.canal === opt ? 'selected' : ''}>${opt}</option>`)
+                  .join('')}
+              </select>
+            </div>
+            <div class="form-field">
+              <label>Desconto</label>
+              <div class="input-toggle-group">
+                <input id="venda-desconto" type="text" value="${venda?.descontoValor ?? 0}" />
+                <div class="unit-toggle" id="toggle-desconto">
+                  <button type="button" data-unit="R$" class="${descontoTipo === 'R$' ? 'active' : ''}">R$</button>
+                  <button type="button" data-unit="%" class="${descontoTipo === '%' ? 'active' : ''}">%</button>
+                </div>
+              </div>
+            </div>
+
+            <div class="form-field full">
+              <label>Taxa do canal</label>
+              <div class="input-toggle-group">
+                <input id="venda-taxa" type="text" value="${venda?.taxaValor ?? venda?.taxa ?? 0}" />
+                <div class="unit-toggle" id="toggle-taxa">
+                  <button type="button" data-unit="R$" class="${taxaTipo === 'R$' ? 'active' : ''}">R$</button>
+                  <button type="button" data-unit="%" class="${taxaTipo === '%' ? 'active' : ''}">%</button>
+                </div>
               </div>
             </div>
           </div>
 
-          <div class="form-field">
-            <label>Data do pedido *</label>
-            <input name="data" type="date" value="${dataPedidoIni}" required />
-          </div>
-          <div class="form-field">
-            <label>Previsão de entrega</label>
-            <input name="dataPrevisaoEntrega" type="date" value="${dataPrevEntregaIni}" />
-          </div>
-
-          <div class="form-field">
-            <label>Data de entrega efetiva (opcional)</label>
-            <input name="dataEntrega" id="venda-data-entrega" type="date" value="${dataEntregaIni}" />
-          </div>
-          <div class="form-field">
-            <label>Previsão de pagamento</label>
-            <input name="dataPrevisaoPagamento" type="date" value="${dataPrevPagIni}" />
-          </div>
-
-          <div class="form-field">
-            <label>Canal de venda</label>
-            <select name="canal" id="venda-canal">
-              ${['Direto', 'iFood', 'Keeta', '99Food']
-                .map((opt) => `<option value="${opt}" ${venda?.canal === opt ? 'selected' : ''}>${opt}</option>`)
-                .join('')}
-            </select>
-          </div>
-          <div class="form-field">
-            <label>Forma de pagamento</label>
-            <select name="pagamento">
-              ${['PIX', 'Dinheiro', 'Cartão', 'Repasse App']
-                .map((opt) => `<option value="${opt}" ${venda?.pagamento === opt ? 'selected' : ''}>${opt}</option>`)
-                .join('')}
-            </select>
-          </div>
-
-          <div class="form-field">
-            <label>Status do pedido</label>
-            <select name="status" id="venda-status-select">
-              ${Object.entries(STATUS_MAP)
-                .map(([k, v]) => `<option value="${k}" ${statusInicial === k ? 'selected' : ''}>${v.label}</option>`)
-                .join('')}
-            </select>
-          </div>
-          <div class="form-field">
-            <label>Pagamento (vai p/ A Receber se pendente)</label>
-            <select name="statusPagamento">
-              <option value="pendente" ${payInicial === 'pendente' ? 'selected' : ''}>A receber (lançar em Contas)</option>
-              <option value="pago" ${payInicial === 'pago' ? 'selected' : ''}>Já recebido (entra no Balanço)</option>
-            </select>
-          </div>
-
-          <div class="form-field">
-            <label>Desconto</label>
-            <div class="input-toggle-group">
-              <input id="venda-desconto" type="text" value="${venda?.descontoValor ?? 0}" />
-              <div class="unit-toggle" id="toggle-desconto">
-                <button type="button" data-unit="R$" class="${descontoTipo === 'R$' ? 'active' : ''}">R$</button>
-                <button type="button" data-unit="%" class="${descontoTipo === '%' ? 'active' : ''}">%</button>
-              </div>
+          <div class="order-items-box">
+            <div class="order-items-header">
+              <strong>Itens do pedido</strong>
+              <button type="button" class="btn-secondary" id="btn-add-item">+ Adicionar item</button>
             </div>
-          </div>
-
-          <div class="form-field">
-            <label>Taxa do canal</label>
-            <div class="input-toggle-group">
-              <input id="venda-taxa" type="text" value="${venda?.taxaValor ?? venda?.taxa ?? 0}" />
-              <div class="unit-toggle" id="toggle-taxa">
-                <button type="button" data-unit="R$" class="${taxaTipo === 'R$' ? 'active' : ''}">R$</button>
-                <button type="button" data-unit="%" class="${taxaTipo === '%' ? 'active' : ''}">%</button>
-              </div>
-            </div>
-          </div>
-
-          <div class="form-field full" id="field-taxa-cartao" style="${venda?.pagamento === 'Cartão' ? '' : 'display:none;'}">
-            <label>Taxa do cartão (maquininha)</label>
-            <div class="input-toggle-group">
-              <input id="venda-taxa-cartao" type="text" value="${venda?.taxaCartaoValor ?? 0}" />
-              <div class="unit-toggle" id="toggle-taxa-cartao">
-                <button type="button" data-unit="R$" class="${taxaCartaoTipo === 'R$' ? 'active' : ''}">R$</button>
-                <button type="button" data-unit="%" class="${taxaCartaoTipo === '%' ? 'active' : ''}">%</button>
-              </div>
-            </div>
+            <div id="venda-itens-list"></div>
           </div>
         </div>
 
-        <div class="order-items-box">
-          <div class="order-items-header">
-            <strong>Itens do pedido</strong>
-            <button type="button" class="btn-secondary" id="btn-add-item">+ Adicionar item</button>
+        <!-- ABA 2: PAGAMENTO & PARCELAS -->
+        <div class="cad-tab-panel" data-vnd-panel="parcelas">
+          <div class="form-grid" style="margin-bottom: 14px;">
+            <div class="form-field">
+              <label>Forma de pagamento padrão</label>
+              <select name="pagamento" id="venda-pagamento">
+                ${FORMAS_PAGAMENTO
+                  .map((opt) => `<option value="${opt}" ${(venda?.pagamento || 'PIX') === opt ? 'selected' : ''}>${opt}</option>`)
+                  .join('')}
+              </select>
+            </div>
+            <div class="form-field" id="venda-pay-single-wrap">
+              <label>Pagamento (se não usar parcelas)</label>
+              <select name="statusPagamento" id="venda-status-pag">
+                <option value="pendente" ${payInicial !== 'pago' ? 'selected' : ''}>A receber (lançar em Contas)</option>
+                <option value="pago" ${payInicial === 'pago' ? 'selected' : ''}>Já recebido (entra no Balanço)</option>
+              </select>
+            </div>
+
+            <div class="form-field full" id="venda-prev-pag-wrap">
+              <label>Previsão de pagamento (à vista)</label>
+              <input name="dataPrevisaoPagamento" id="venda-prev-pag" type="date" value="${dataPrevPagIni}" />
+            </div>
+
+            <div class="form-field full" id="field-taxa-cartao" style="${venda?.pagamento === 'Cartão' ? '' : 'display:none;'}">
+              <label>Taxa do cartão (maquininha)</label>
+              <div class="input-toggle-group">
+                <input id="venda-taxa-cartao" type="text" value="${venda?.taxaCartaoValor ?? 0}" />
+                <div class="unit-toggle" id="toggle-taxa-cartao">
+                  <button type="button" data-unit="R$" class="${taxaCartaoTipo === 'R$' ? 'active' : ''}">R$</button>
+                  <button type="button" data-unit="%" class="${taxaCartaoTipo === '%' ? 'active' : ''}">%</button>
+                </div>
+              </div>
+            </div>
           </div>
-          <div id="venda-itens-list"></div>
+
+          <div id="venda-parcelas-mount"></div>
         </div>
 
         <div class="order-summary">
-          <div><span>Subtotal</span><strong id="sum-bruto">R$ 0,00</strong></div>
+          <div>
+            <span>Subtotal</span>
+            <strong id="sum-bruto">R$ 0,00</strong>
+            <small id="sum-prc-label" style="display:block; font-size:11px; color:var(--text-muted); margin-top:2px;"></small>
+          </div>
           <div>
             <span>Desconto + Taxas</span>
             <strong class="text-negative" id="sum-deducoes">R$ 0,00</strong>
@@ -423,7 +493,7 @@ export function openVendaModal(venda = null, isCopy = false) {
 
         <div class="modal-footer">
           ${
-            venda && !isCopy
+            isEdit
               ? `<button type="button" class="btn-secondary" id="btn-modal-pdf" style="margin-right:auto;">
                    <span class="material-symbols-rounded">picture_as_pdf</span>
                    Exportar PDF
@@ -444,6 +514,17 @@ export function openVendaModal(venda = null, isCopy = false) {
   backdrop.addEventListener('click', (e) => { if (e.target === backdrop) close(); });
   backdrop.querySelector('#btn-modal-pdf')?.addEventListener('click', () => exportVendaPDF(venda));
 
+  /* ---------- Navegação entre abas ---------- */
+  const tabs = backdrop.querySelectorAll('[data-vnd-tab]');
+  const panels = backdrop.querySelectorAll('[data-vnd-panel]');
+  tabs.forEach((tab) => {
+    tab.addEventListener('click', () => {
+      const target = tab.dataset.vndTab;
+      tabs.forEach((t) => t.classList.toggle('active', t === tab));
+      panels.forEach((p) => p.classList.toggle('active', p.dataset.vndPanel === target));
+    });
+  });
+
   const canalSelect = backdrop.querySelector('#venda-canal');
   const clienteInput = backdrop.querySelector('#venda-cliente-input');
   const vendedorInput = backdrop.querySelector('#venda-vendedor-input');
@@ -451,14 +532,20 @@ export function openVendaModal(venda = null, isCopy = false) {
   const comissaoInput = backdrop.querySelector('#venda-comissao');
   const descontoInput = backdrop.querySelector('#venda-desconto');
   const taxaInput = backdrop.querySelector('#venda-taxa');
-  const pagamentoSelect = backdrop.querySelector('select[name="pagamento"]');
+  const pagamentoSelect = backdrop.querySelector('#venda-pagamento');
   const fieldTaxaCartao = backdrop.querySelector('#field-taxa-cartao');
   const taxaCartaoInput = backdrop.querySelector('#venda-taxa-cartao');
   const statusSelect = backdrop.querySelector('#venda-status-select');
   const dataEntregaInput = backdrop.querySelector('#venda-data-entrega');
+  const dataPrevPagInput = backdrop.querySelector('#venda-prev-pag');
+  const singlePayWrap = backdrop.querySelector('#venda-pay-single-wrap');
+  const prevPagWrap = backdrop.querySelector('#venda-prev-pag-wrap');
+  const tabBadge = backdrop.querySelector('#vnd-tab-prc-badge');
+  const sumPrcEl = backdrop.querySelector('#sum-prc-label');
   const itensListEl = backdrop.querySelector('#venda-itens-list');
 
-  // Mostra/esconde o campo de comissão conforme há vendedor preenchido
+  let prcWidget = null;
+
   const syncComissaoVisibility = () => {
     const hasVend = vendedorInput.value.trim().length > 0;
     fieldComissao.style.display = hasVend ? '' : 'none';
@@ -478,7 +565,6 @@ export function openVendaModal(venda = null, isCopy = false) {
     selectedClienteId = '';
   });
 
-  // Se mudar para Entregue e data de entrega estiver vazia, preenche com hoje
   statusSelect.addEventListener('change', () => {
     if (statusSelect.value === 'entregue' && !dataEntregaInput.value) {
       dataEntregaInput.value = hoje;
@@ -492,23 +578,47 @@ export function openVendaModal(venda = null, isCopy = false) {
     updateSummary();
   });
 
-  // Autocomplete de Clientes
+  /* ---------- Autocomplete de Clientes (com canal, pagamento e vendedor padrão) ---------- */
   attachAutocomplete(
     clienteInput,
     () =>
-      db.clientes.map((c) => ({
-        id: c.id,
-        label: c.apelido ? `${c.nome} (${c.apelido})` : c.nome,
-        sub: `${c.canal || 'Direto'} • ${c.telefone || ''}`,
-        canal: c.canal,
-      })),
+      db.clientes
+        .filter((c) => c.ativo !== false)
+        .map((c) => ({
+          id: c.id,
+          label: c.apelido ? `${c.nome} (${c.apelido})` : c.nome,
+          sub: `${c.canal || 'Direto'} • ${c.telefone || ''}`,
+          canal: c.canal,
+          pagamentoPadrao: c.pagamentoPadrao || '',
+          vendedorPadraoId: c.vendedorPadraoId || '',
+        })),
     (chosen) => {
       selectedClienteId = chosen.id || '';
       if (chosen.canal) canalSelect.value = chosen.canal;
+      if (chosen.pagamentoPadrao && FORMAS_PAGAMENTO.includes(chosen.pagamentoPadrao)) {
+        pagamentoSelect.value = chosen.pagamentoPadrao;
+        pagamentoSelect.dispatchEvent(new Event('change'));
+      }
+      if (chosen.vendedorPadraoId && !vendedorInput.value.trim()) {
+        const vend = (db.vendedores || []).find((v) => v.id === chosen.vendedorPadraoId && v.ativo !== false);
+        if (vend) {
+          selectedVendedorId = vend.id;
+          vendedorInput.value = vend.apelido ? `${vend.nome} (${vend.apelido})` : vend.nome;
+          comissaoTipo = vend.comissaoTipo || '%';
+          const wrap = backdrop.querySelector('#toggle-comissao');
+          wrap?.querySelectorAll('button').forEach((b) => {
+            b.classList.toggle('active', b.dataset.unit === comissaoTipo);
+          });
+          const valCom = Number(vend.comissaoValor) || 0;
+          comissaoInput.value = comissaoTipo === 'R$' ? formatBRL(valCom) : `${valCom}%`;
+          fieldComissao.style.display = '';
+          updateSummary();
+        }
+      }
     }
   );
 
-  // Autocomplete de Vendedores (já preenche a comissão padrão!)
+  /* ---------- Autocomplete de Vendedores ---------- */
   attachAutocomplete(
     vendedorInput,
     () =>
@@ -593,6 +703,8 @@ export function openVendaModal(venda = null, isCopy = false) {
           ? `Custo: ${formatBRL(t.custoTotal)} • Lucro: ${formatBRL(t.lucroEstimado)}`
           : '';
     }
+
+    prcWidget?.refreshDiff();
   }
 
   function setupToggle(toggleId, inputEl, getType, setType) {
@@ -627,18 +739,19 @@ export function openVendaModal(venda = null, isCopy = false) {
   setupToggle('#toggle-comissao', comissaoInput, () => comissaoTipo, (v) => { comissaoTipo = v; });
 
   function renderItens() {
+    const ativos = getProdutosAtivos();
     itensListEl.innerHTML = itens
       .map((it, idx) => {
-        const existsInCatalog = db.produtos.some((p) => p.id === it.produtoId);
+        const existsInAtivos = ativos.some((p) => p.id === it.produtoId);
         return `
           <div class="order-item-row" data-idx="${idx}">
             <select class="item-prod">
               ${
-                !existsInCatalog && it.produtoId
-                  ? `<option value="${esc(it.produtoId)}" selected>${esc(it.produtoNome || 'Produto arquivado')} (antigo)</option>`
+                !existsInAtivos && it.produtoId
+                  ? `<option value="${esc(it.produtoId)}" selected>${esc(it.produtoNome || 'Produto arquivado')} (inativo)</option>`
                   : ''
               }
-              ${db.produtos
+              ${ativos
                 .map((p) => `<option value="${esc(p.id)}" ${p.id === it.produtoId ? 'selected' : ''}>${esc(p.nome)}</option>`)
                 .join('')}
             </select>
@@ -659,6 +772,8 @@ export function openVendaModal(venda = null, isCopy = false) {
         itens[idx].produtoId = e.target.value;
         if (prod) {
           itens[idx].produtoNome = prod.nome;
+          itens[idx].sku = prod.sku || '';
+          itens[idx].unidade = prod.unidade || 'UN';
           itens[idx].custoUnit = Number(prod.custo) || 0;
           itens[idx].precoUnit =
             canalSelect.value === 'Direto'
@@ -686,8 +801,25 @@ export function openVendaModal(venda = null, isCopy = false) {
   }
 
   backdrop.querySelector('#btn-add-item').addEventListener('click', () => {
-    itens.push(buildItemFromProd(db.produtos[0], canalSelect.value));
+    itens.push(buildItemFromProd(getProdutosAtivos()[0], canalSelect.value));
     renderItens();
+  });
+
+  /* ---------- Widget de Parcelas ---------- */
+  prcWidget = mountParcelasWidget(backdrop.querySelector('#venda-parcelas-mount'), {
+    parcelasIniciais: parcelasIni,
+    getTotal: () => calcTotals().liquido,
+    getPagamentoPadrao: () => pagamentoSelect.value || 'PIX',
+    getDataBase: () => dataPrevPagInput.value || hoje,
+    formasPagamento: FORMAS_PAGAMENTO,
+    onChange: (list) => {
+      const n = list.length;
+      if (tabBadge) tabBadge.textContent = n > 0 ? `${n}x` : '1x';
+      if (sumPrcEl) sumPrcEl.textContent = n > 1 ? `Parcelado em ${n}x` : 'À vista';
+      const usingPrc = n > 0;
+      if (singlePayWrap) singlePayWrap.style.display = usingPrc ? 'none' : '';
+      if (prevPagWrap) prevPagWrap.style.display = usingPrc ? 'none' : '';
+    },
   });
 
   renderItens();
@@ -696,10 +828,11 @@ export function openVendaModal(venda = null, isCopy = false) {
     e.preventDefault();
     const raw = Object.fromEntries(new FormData(e.target));
     const t = calcTotals();
+    const parcelasList = prcWidget.getParcelas();
 
     const isPago = raw.statusPagamento === 'pago';
     const dataPagamento = isPago
-      ? (venda && !isCopy && venda.dataPagamento ? venda.dataPagamento : (raw.dataPrevisaoPagamento || raw.data || hoje))
+      ? (isEdit && venda.dataPagamento ? venda.dataPagamento : (raw.dataPrevisaoPagamento || raw.data || hoje))
       : '';
 
     const vendNome = (raw.vendedorNome || '').trim();
@@ -735,9 +868,14 @@ export function openVendaModal(venda = null, isCopy = false) {
       custoTotal: t.custoTotal,
       lucroEstimado: t.lucroEstimado,
       itens: structuredClone(itens),
+      parcelas: parcelasList.length > 0 ? parcelasList : [],
     };
 
-    if (venda && !isCopy) {
+    if (payload.parcelas.length > 0) {
+      syncPedidoComParcelas(payload);
+    }
+
+    if (isEdit) {
       Object.assign(venda, payload);
     } else {
       const numero = `#${String(db.vendas.length + 1).padStart(4, '0')}`;

@@ -8,6 +8,7 @@ import { esc } from './security.js';
 import { isVendaPaga, isCompraPaga, isDespesaPaga } from './contas.js';
 import { animateNumber, pulseTopBar } from './motion.js';
 import { exportBalancoPDF } from './pdf.js';
+import { hasParcelas } from './parcelas.js';
 
 /* ==========================================================================
    ESTADO & UTILITÁRIOS DE DATA
@@ -91,11 +92,10 @@ function calcWeeksInPeriod(vendas) {
   return Math.max(1, diffDays / 7);
 }
 
-function buildTimeSeries(vendas, compras, despesas) {
+function buildTimeSeries(entradasEventos, gastosEventos) {
   const allDates = [
-    ...vendas.map((v) => v.dataPagamento || v.data),
-    ...compras.map((c) => c.dataPagamento || c.data),
-    ...despesas.map((d) => d.dataPagamento || d.data),
+    ...entradasEventos.map((e) => e.data),
+    ...gastosEventos.map((e) => e.data),
   ]
     .filter(Boolean)
     .sort();
@@ -116,7 +116,6 @@ function buildTimeSeries(vendas, compras, despesas) {
   let granularityLabel;
 
   if (diffDays <= 35) {
-    // Agrupamento diário
     granularityLabel = 'Visão diária';
     keyForDate = (iso) => iso;
     const cur = new Date(dStart);
@@ -127,7 +126,6 @@ function buildTimeSeries(vendas, compras, despesas) {
       cur.setDate(cur.getDate() + 1);
     }
   } else if (diffDays <= 150) {
-    // Agrupamento semanal (segunda-feira de cada semana)
     granularityLabel = 'Visão semanal';
     const getMondayISO = (iso) => {
       const d = new Date(`${iso}T00:00:00`);
@@ -146,7 +144,6 @@ function buildTimeSeries(vendas, compras, despesas) {
       cur.setDate(cur.getDate() + 7);
     }
   } else {
-    // Agrupamento mensal
     granularityLabel = 'Visão mensal';
     keyForDate = (iso) => iso.slice(0, 7);
     const cur = new Date(dStart.getFullYear(), dStart.getMonth(), 1);
@@ -159,25 +156,16 @@ function buildTimeSeries(vendas, compras, despesas) {
     }
   }
 
-  vendas.forEach((v) => {
-    const dt = v.dataPagamento || v.data;
-    if (!dt) return;
-    const b = buckets.get(keyForDate(dt));
-    if (b) b.entradas += Number(v.liquido) || 0;
+  entradasEventos.forEach((ev) => {
+    if (!ev.data) return;
+    const b = buckets.get(keyForDate(ev.data));
+    if (b) b.entradas += ev.valor;
   });
 
-  compras.forEach((c) => {
-    const dt = c.dataPagamento || c.data;
-    if (!dt) return;
-    const b = buckets.get(keyForDate(dt));
-    if (b) b.gastos += Number(c.total) || 0;
-  });
-
-  despesas.forEach((d) => {
-    const dt = d.dataPagamento || d.data;
-    if (!dt) return;
-    const b = buckets.get(keyForDate(dt));
-    if (b) b.gastos += Number(d.valor) || 0;
+  gastosEventos.forEach((ev) => {
+    if (!ev.data) return;
+    const b = buckets.get(keyForDate(ev.data));
+    if (b) b.gastos += ev.valor;
   });
 
   const labels = [];
@@ -211,20 +199,101 @@ function getFilteredData() {
     return true;
   };
 
-  const vendas = db.vendas.filter(
-    (v) => v.status !== 'cancelado' && isVendaPaga(v) && matchPeriod(v.dataPagamento || v.data)
-  );
-  const compras = db.compras.filter(
-    (c) => c.status !== 'cancelado' && isCompraPaga(c) && matchPeriod(c.dataPagamento || c.data)
-  );
+  const vendas = [];
+  const compras = [];
+  const entradasEventos = [];
+  const gastosEventos = [];
+  const clientesMap = {};
+  const prodMap = {};
+  const porCategoria = {};
+
+  let totalEntradas = 0;
+  let totalTaxasCartao = 0;
+  let totalCompras = 0;
+
+  db.vendas.forEach((v) => {
+    if (v.status === 'cancelado') return;
+
+    let valorNoPeriodo = 0;
+    if (hasParcelas(v)) {
+      v.parcelas.forEach((p) => {
+        const dt = p.dataPagamento || p.vencimento || v.data;
+        if (p.status === 'pago' && matchPeriod(dt)) {
+          const val = Number(p.valor) || 0;
+          valorNoPeriodo += val;
+          entradasEventos.push({ data: dt, valor: val });
+        }
+      });
+    } else if (isVendaPaga(v) && matchPeriod(v.dataPagamento || v.data)) {
+      valorNoPeriodo = Number(v.liquido) || 0;
+      entradasEventos.push({ data: v.dataPagamento || v.data, valor: valorNoPeriodo });
+    }
+
+    if (valorNoPeriodo <= 0) return;
+
+    vendas.push(v);
+    totalEntradas += valorNoPeriodo;
+
+    const liqTotal = Number(v.liquido) || valorNoPeriodo;
+    const ratio = liqTotal > 0 ? Math.min(1, valorNoPeriodo / liqTotal) : 1;
+    totalTaxasCartao += (Number(v.taxaCartao) || 0) * ratio;
+
+    const nomeCli = (v.clienteNome || 'Cliente avulso').trim();
+    if (!clientesMap[nomeCli]) clientesMap[nomeCli] = { nome: nomeCli, valor: 0, pedidos: 0 };
+    clientesMap[nomeCli].valor += valorNoPeriodo;
+    clientesMap[nomeCli].pedidos += 1;
+
+    (v.itens || []).forEach((it) => {
+      const prodObj = db.produtos.find((p) => p.id === it.produtoId);
+      const nomeProd = it.produtoNome || prodObj?.nome || 'Produto';
+      if (!prodMap[nomeProd]) prodMap[nomeProd] = { nome: nomeProd, qtd: 0, total: 0 };
+      const q = Number(it.qtd) || 0;
+      prodMap[nomeProd].qtd += q;
+      prodMap[nomeProd].total += q * (Number(it.precoUnit) || 0) * ratio;
+    });
+  });
+
+  db.compras.forEach((c) => {
+    if (c.status === 'cancelado') return;
+
+    let valorNoPeriodo = 0;
+    if (hasParcelas(c)) {
+      c.parcelas.forEach((p) => {
+        const dt = p.dataPagamento || p.vencimento || c.data;
+        if (p.status === 'pago' && matchPeriod(dt)) {
+          const val = Number(p.valor) || 0;
+          valorNoPeriodo += val;
+          gastosEventos.push({ data: dt, valor: val });
+        }
+      });
+    } else if (isCompraPaga(c) && matchPeriod(c.dataPagamento || c.data)) {
+      valorNoPeriodo = Number(c.total) || 0;
+      gastosEventos.push({ data: c.dataPagamento || c.data, valor: valorNoPeriodo });
+    }
+
+    if (valorNoPeriodo <= 0) return;
+
+    compras.push(c);
+    totalCompras += valorNoPeriodo;
+    const cat = c.subcategoria ? `${c.categoria || 'Compras'} › ${c.subcategoria}` : (c.categoria || 'Compras');
+    porCategoria[cat] = (porCategoria[cat] || 0) + valorNoPeriodo;
+  });
+
   const despesas = db.despesas.filter(
     (d) => isDespesaPaga(d) && matchPeriod(d.dataPagamento || d.data)
   );
+  const totalDespesas = despesas.reduce((acc, d) => {
+    const val = Number(d.valor) || 0;
+    gastosEventos.push({ data: d.dataPagamento || d.data, valor: val });
+    const cat = d.subcategoria ? `${d.categoria || 'Despesas'} › ${d.subcategoria}` : (d.categoria || 'Despesas');
+    porCategoria[cat] = (porCategoria[cat] || 0) + val;
+    return acc + val;
+  }, 0);
 
-  const totalEntradas = vendas.reduce((acc, v) => acc + (Number(v.liquido) || 0), 0);
-  const totalTaxasCartao = vendas.reduce((acc, v) => acc + (Number(v.taxaCartao) || 0), 0);
-  const totalCompras = compras.reduce((acc, c) => acc + (Number(c.total) || 0), 0);
-  const totalDespesas = despesas.reduce((acc, d) => acc + (Number(d.valor) || 0), 0);
+  if (totalTaxasCartao > 0) {
+    porCategoria['Taxas de Cartão'] = totalTaxasCartao;
+  }
+
   const totalSaidas = totalCompras + totalDespesas;
   const saldoFinal = totalEntradas - totalSaidas;
   const margem = totalEntradas > 0 ? Math.round((saldoFinal / totalEntradas) * 100) : 0;
@@ -234,47 +303,16 @@ function getFilteredData() {
   const mediaSemanalQtd = vendas.length / semanas;
   const ticketMedio = vendas.length > 0 ? totalEntradas / vendas.length : 0;
 
-  const clientesMap = {};
-  vendas.forEach((v) => {
-    const nome = (v.clienteNome || 'Cliente avulso').trim();
-    if (!clientesMap[nome]) clientesMap[nome] = { nome, valor: 0, pedidos: 0 };
-    clientesMap[nome].valor += Number(v.liquido) || 0;
-    clientesMap[nome].pedidos += 1;
-  });
   const topCompradores = Object.values(clientesMap)
     .sort((a, b) => b.valor - a.valor)
     .slice(0, 6);
 
-  const prodMap = {};
-  vendas.forEach((v) => {
-    (v.itens || []).forEach((it) => {
-      const prodObj = db.produtos.find((p) => p.id === it.produtoId);
-      const nome = it.produtoNome || prodObj?.nome || 'Produto';
-      if (!prodMap[nome]) prodMap[nome] = { nome, qtd: 0, total: 0 };
-      const q = Number(it.qtd) || 0;
-      prodMap[nome].qtd += q;
-      prodMap[nome].total += q * (Number(it.precoUnit) || 0);
-    });
-  });
   const topProdutos = Object.values(prodMap)
     .sort((a, b) => b.qtd - a.qtd)
     .slice(0, 6);
 
-  const porCategoria = {};
-  compras.forEach((c) => {
-    const cat = c.subcategoria ? `${c.categoria || 'Compras'} › ${c.subcategoria}` : (c.categoria || 'Compras');
-    porCategoria[cat] = (porCategoria[cat] || 0) + (Number(c.total) || 0);
-  });
-  despesas.forEach((d) => {
-    const cat = d.subcategoria ? `${d.categoria || 'Despesas'} › ${d.subcategoria}` : (d.categoria || 'Despesas');
-    porCategoria[cat] = (porCategoria[cat] || 0) + (Number(d.valor) || 0);
-  });
-  if (totalTaxasCartao > 0) {
-    porCategoria['Taxas de Cartão'] = totalTaxasCartao;
-  }
   const categoriasOrdenadas = Object.entries(porCategoria).sort((a, b) => b[1] - a[1]);
-
-  const timeSeries = buildTimeSeries(vendas, compras, despesas);
+  const timeSeries = buildTimeSeries(entradasEventos, gastosEventos);
 
   return {
     vendas,

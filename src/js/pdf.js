@@ -340,6 +340,82 @@ function drawFooter(doc) {
   }
 }
 
+function drawParcelasTable(doc, parcelas, startY) {
+  if (!Array.isArray(parcelas) || parcelas.length === 0) return startY;
+
+  let y = startY;
+  if (y + 26 > 276) {
+    doc.addPage();
+    y = 20;
+  }
+
+  doc.setFont('helvetica', 'bold');
+  doc.setFontSize(8);
+  doc.setTextColor(...COLOR_MUTED);
+  doc.text('CONDIÇÕES DE PAGAMENTO / PARCELAS', 14, y + 3);
+
+  const totalN = parcelas.length;
+  const hasObs = parcelas.some((p) => (p.obs || '').trim().length > 0);
+
+  const head = hasObs
+    ? [['Parcela', 'Vencimento', 'Forma de Pgto', 'Observação', 'Situação', 'Valor']]
+    : [['Parcela', 'Vencimento', 'Forma de Pgto', 'Situação', 'Valor']];
+
+  const body = parcelas.map((p, idx) => {
+    const sit = p.status === 'pago'
+      ? `Pago${p.dataPagamento ? ` (${formatDateBR(p.dataPagamento)})` : ''}`
+      : 'Pendente';
+    const base = [
+      `${p.numero || idx + 1}/${totalN}`,
+      formatDateBR(p.vencimento),
+      p.pagamento || 'PIX',
+    ];
+    if (hasObs) base.push((p.obs || '').trim() || '—');
+    base.push(sit, formatBRL(p.valor));
+    return base;
+  });
+
+  const columnStyles = hasObs
+    ? {
+        0: { cellWidth: 16, halign: 'center' },
+        1: { cellWidth: 24, halign: 'center' },
+        2: { cellWidth: 26 },
+        4: { cellWidth: 26 },
+        5: { cellWidth: 28, halign: 'right', fontStyle: 'bold' },
+      }
+    : {
+        0: { cellWidth: 18, halign: 'center' },
+        1: { cellWidth: 28, halign: 'center' },
+        4: { cellWidth: 30, halign: 'right', fontStyle: 'bold' },
+      };
+
+  autoTable(doc, {
+    startY: y + 5.5,
+    head,
+    body,
+    theme: 'striped',
+    margin: { left: 14, right: 14 },
+    styles: {
+      font: 'helvetica',
+      fontSize: 8.2,
+      cellPadding: 2.8,
+      textColor: COLOR_TEXT,
+      lineColor: COLOR_BORDER,
+      lineWidth: .2,
+    },
+    headStyles: {
+      fillColor: COLOR_DARK_SOFT,
+      textColor: [255, 255, 255],
+      fontStyle: 'bold',
+      fontSize: 8,
+    },
+    alternateRowStyles: { fillColor: COLOR_BG_SOFT },
+    columnStyles,
+  });
+
+  return doc.lastAutoTable.finalY + 7;
+}
+
 /* ==========================================================================
    1. PDF DE PEDIDO DE VENDA
    ========================================================================== */
@@ -467,6 +543,7 @@ export async function exportVendaPDF(venda) {
   });
 
   y = doc.lastAutoTable.finalY + 8;
+  y = drawParcelasTable(doc, venda.parcelas, y);
 
   if (y + 44 > 276) {
     doc.addPage();
@@ -629,6 +706,7 @@ export async function exportCompraPDF(compra) {
   });
 
   y = doc.lastAutoTable.finalY + 8;
+  y = drawParcelasTable(doc, compra.parcelas, y);
 
   const obsItems = [
     forn?.chavePix ? { label: 'Chave PIX', value: forn.chavePix, bold: true } : null,

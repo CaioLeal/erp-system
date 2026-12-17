@@ -286,7 +286,7 @@ body.auth-locked .mobile-topbar {
 }
 
 .auth-cal-days span {
-  font-size: 1.5px;
+  font-size: 10.5px;
   color: rgba(255, 255, 255, .65);
   font-weight: 600;
 }
