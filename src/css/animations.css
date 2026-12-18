@@ -515,6 +515,162 @@
   transform: translate3d(0, -50%, 0) scale(1);
 }
 
+/* ==========================================================================
+   PÍLULA LÍQUIDA 2D — ABAS (MODAIS, EMPRESA, CONTAS) & CALENDÁRIO LATERAL
+   ========================================================================== */
+
+.has-tab-glide,
+.calendar-days.has-cal-glide {
+  position: relative;
+}
+
+.has-tab-glide > button,
+.calendar-days.has-cal-glide > .cal-day {
+  position: relative;
+  z-index: 2;
+}
+
+/* Desliga o fundo seco individual para a pílula líquida assumir */
+.has-tab-glide > button:hover,
+.has-tab-glide > button.active {
+  background: transparent !important;
+  box-shadow: none !important;
+}
+
+.has-tab-glide > button.active {
+  color: var(--on-accent);
+  font-weight: 700;
+}
+
+.tab-glide-hover,
+.tab-glide-active {
+  position: absolute;
+  top: 0;
+  left: 0;
+  border-radius: var(--radius-sm);
+  pointer-events: none;
+  opacity: 0;
+  will-change: transform, width, height, opacity;
+}
+
+.tab-glide-hover {
+  z-index: 0;
+  background: var(--bg-card);
+  border: 1px solid rgba(1, 255, 95, .28);
+  transition:
+    transform .28s cubic-bezier(.22, 1.14, .36, 1),
+    width .22s var(--ease-smooth),
+    height .22s var(--ease-smooth),
+    opacity .18s ease;
+}
+
+.tab-glide-active {
+  z-index: 1;
+  background: var(--accent-gradient);
+  box-shadow: 0 6px 18px -4px rgba(1, 255, 95, .52), inset 0 1px 0 rgba(255, 255, 255, .55);
+  transition:
+    transform .42s cubic-bezier(.24, 1.22, .36, 1),
+    width .28s var(--ease-smooth),
+    height .28s var(--ease-smooth),
+    opacity .2s ease;
+}
+
+.tab-glide-hover.visible,
+.tab-glide-active.visible {
+  opacity: 1;
+}
+
+.tab-glide-hover.no-transition,
+.tab-glide-active.no-transition,
+.cal-glide-hover.no-transition,
+.cal-glide-active.no-transition {
+  transition: none !important;
+}
+
+/* ---------- Calendário Lateral: Pílula 2D andando entre os dias ---------- */
+.calendar-days.has-cal-glide > .cal-day:hover {
+  background: transparent;
+}
+
+.calendar-days.has-cal-glide > .cal-day.selected {
+  background: transparent;
+  box-shadow: none;
+  color: var(--on-accent);
+  font-weight: 800;
+  transform: scale(1.04);
+}
+
+.cal-glide-hover,
+.cal-glide-active {
+  position: absolute;
+  top: 0;
+  left: 0;
+  border-radius: 10px;
+  pointer-events: none;
+  opacity: 0;
+  will-change: transform, width, height, opacity;
+}
+
+.cal-glide-hover {
+  z-index: 0;
+  background: var(--bg-hover);
+  border: 1px solid rgba(1, 255, 95, .32);
+  transition:
+    transform .26s cubic-bezier(.22, 1.15, .36, 1),
+    width .2s var(--ease-smooth),
+    height .2s var(--ease-smooth),
+    opacity .16s ease;
+}
+
+.cal-glide-active {
+  z-index: 1;
+  background: var(--accent-gradient);
+  box-shadow: 0 5px 15px -2px rgba(1, 255, 95, .52), inset 0 1px 0 rgba(255, 255, 255, .5);
+  transition:
+    transform .4s cubic-bezier(.24, 1.22, .36, 1),
+    width .24s var(--ease-smooth),
+    height .24s var(--ease-smooth),
+    opacity .2s ease;
+}
+
+.cal-glide-hover.visible,
+.cal-glide-active.visible {
+  opacity: 1;
+}
+
+/* ---------- Transição Direcional Suave dos Painéis de Aba ---------- */
+.cad-tab-panel.active.tab-slide-next,
+.prod-tab-panel.active.tab-slide-next {
+  animation: tabSlideNext .32s var(--ease-smooth) backwards;
+}
+
+.cad-tab-panel.active.tab-slide-prev,
+.prod-tab-panel.active.tab-slide-prev {
+  animation: tabSlidePrev .32s var(--ease-smooth) backwards;
+}
+
+@keyframes tabSlideNext {
+  from {
+    opacity: 0;
+    transform: translate3d(18px, 0, 0) scale(.992);
+  }
+  to {
+    opacity: 1;
+    transform: none;
+  }
+}
+
+@keyframes tabSlidePrev {
+  from {
+    opacity: 0;
+    transform: translate3d(-18px, 0, 0) scale(.992);
+  }
+  to {
+    opacity: 1;
+    transform: none;
+  }
+}
+
 @media (max-width: 780px) {
   .floating-add-fab {
     bottom: 20px;

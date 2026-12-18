@@ -426,7 +426,6 @@ function openClienteModal(cliente = null) {
               <label>Código IBGE do Município (preenche automático pelo CEP)</label>
               <input name="codigoIbge" id="cli-ibge" value="${esc(cliente?.codigoIbge || '')}" placeholder="Ex: 3513009" maxlength="7" />
             </div>
-            </div>
           </div>
         </div>
 

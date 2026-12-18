@@ -15,7 +15,7 @@ import { doc, setDoc } from 'firebase/firestore';
 import { auth, firestore, firebaseConfig } from './firebase.js';
 import { db, saveState } from './store.js';
 import { attachPhoneMask, attachCepLookup, attachCpfCnpjMask } from './masks.js';
-import { doLogout } from './auth.js';
+import { doLogout, getAutoLogoutConfig, setAutoLogoutConfig, AUTO_LOGOUT_PRESETS } from './auth.js';
 import { esc } from './security.js';
 import { uiConfirm } from './dialogs.js';
 
@@ -87,6 +87,7 @@ export function renderConta() {
   const logradouroIni = emp.logradouro || emp.endereco || '';
   const nfeAmbienteIni = emp.nfeAmbiente || 'homologacao';
   const certSt = getCertStatus(emp);
+  const autoLogoutCfg = getAutoLogoutConfig();
 
   container.innerHTML = `
     <header class="page-header">
@@ -143,6 +144,44 @@ export function renderConta() {
           <div class="auth-error" id="msg-novo-user"></div>
           <button type="submit" class="btn-primary" id="btn-criar-user">Cadastrar usuário</button>
         </form>
+      </article>
+
+      <!-- Card 2.5: Preferências & Segurança da Sessão -->
+      <article class="card" style="grid-column: 1 / -1;">
+        <div class="conta-empresa-head" style="margin-bottom: 12px;">
+          <div>
+            <h2 class="card-title">Preferências & Segurança da Sessão</h2>
+            <p class="subtitle">
+              Defina se o sistema deve desconectar automaticamente quando ficar sem uso neste dispositivo.
+            </p>
+          </div>
+          <span class="conta-env-badge ${autoLogoutCfg.enabled ? 'is-prod' : ''}" id="pref-session-badge">
+            ${autoLogoutCfg.enabled ? 'Proteção ativa' : 'Desativado'}
+          </span>
+        </div>
+
+        <div class="pref-session-grid">
+          <div class="pref-toggle-row">
+            <div>
+              <strong>Desconectar automaticamente por inatividade</strong>
+              <small>Quando desativado, sua conta permanece conectada até você clicar em "Sair da conta".</small>
+            </div>
+            <label class="lerp-switch" aria-label="Ativar logout automático por inatividade">
+              <input type="checkbox" id="pref-autologout-enabled" ${autoLogoutCfg.enabled ? 'checked' : ''} />
+              <span class="lerp-switch-track"></span>
+            </label>
+          </div>
+
+          <div class="form-field pref-time-field ${autoLogoutCfg.enabled ? '' : 'is-disabled'}" id="pref-time-wrap">
+            <label>Tempo sem atividade para encerrar sessão</label>
+            <select id="pref-autologout-preset" ${autoLogoutCfg.enabled ? '' : 'disabled'}>
+              ${AUTO_LOGOUT_PRESETS.map(
+                (p) => `<option value="${esc(p.id)}" ${autoLogoutCfg.preset === p.id ? 'selected' : ''}>${esc(p.label)}</option>`
+              ).join('')}
+            </select>
+          </div>
+        </div>
+        <div class="pref-saved-hint" id="pref-saved-hint"></div>
       </article>
 
       <!-- Card 3: Dados da Empresa & Emissão Fiscal (4 abas estilo Bling) -->
@@ -440,6 +479,36 @@ export function renderConta() {
       empPanels.forEach((p) => p.classList.toggle('active', p.dataset.empPanel === target));
     });
   });
+
+    /* ---------- Preferências de inatividade (salva instantaneamente) ---------- */
+  const toggleAutoLogout = container.querySelector('#pref-autologout-enabled');
+  const presetAutoLogout = container.querySelector('#pref-autologout-preset');
+  const timeWrap = container.querySelector('#pref-time-wrap');
+  const prefBadge = container.querySelector('#pref-session-badge');
+  const prefHint = container.querySelector('#pref-saved-hint');
+
+  const saveSessionPref = () => {
+    const enabled = Boolean(toggleAutoLogout?.checked);
+    const preset = presetAutoLogout?.value || '2d';
+    setAutoLogoutConfig({ enabled, preset });
+
+    if (presetAutoLogout) presetAutoLogout.disabled = !enabled;
+    timeWrap?.classList.toggle('is-disabled', !enabled);
+    if (prefBadge) {
+      prefBadge.textContent = enabled ? 'Proteção ativa' : 'Desativado';
+      prefBadge.classList.toggle('is-prod', enabled);
+    }
+    if (prefHint) {
+      const label = AUTO_LOGOUT_PRESETS.find((p) => p.id === preset)?.label || '2 dias';
+      prefHint.textContent = enabled
+        ? `Preferência salva: desconectar após ${label} sem atividade.`
+        : 'Preferência salva: logout automático desativado neste dispositivo.';
+      prefHint.classList.add('visible');
+    }
+  };
+
+  toggleAutoLogout?.addEventListener('change', saveSessionPref);
+  presetAutoLogout?.addEventListener('change', saveSessionPref);
 
   /* ---------- Badge dinâmico de ambiente NF ---------- */
   const envSelect = container.querySelector('#emp-nfe-ambiente');

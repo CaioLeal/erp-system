@@ -18,6 +18,7 @@ import { initConta, renderConta } from './conta.js';
 import { initMotion, refreshSidebarIndicator, pulseTopBar } from './motion.js';
 import './selectpicker.js';
 import { initNotas, renderNotas } from './notas.js';
+import './glide.js';
 
 // Inicia o motor de animações (já funciona também na tela de login)
 initMotion();
