@@ -1,11 +1,14 @@
 /* ==========================================================================
-   MASKS — TELEFONE BR, MOEDA (R$ 10,00) E AUTOCOMPLETE CUSTOMIZADO
+   MASKS — TELEFONE BR, MOEDA (R$ 10,00), CEP + IBGE E AUTOCOMPLETE
    ========================================================================== */
 
 import { formatBRL } from './store.js';
 import { esc } from './security.js';
 
-// (11) 99999-9999 ou (11) 9999-9999
+/* ==========================================================================
+   TELEFONE & MOEDA
+   ========================================================================== */
+
 export function formatPhone(value = '') {
   const digits = String(value).replace(/\D/g, '').slice(0, 11);
   if (digits.length <= 2) return digits ? `(${digits}` : '';
@@ -22,7 +25,6 @@ export function attachPhoneMask(input) {
   });
 }
 
-// Converte "R$ 10,50" ou "1.5" ou "10" em número (1.5)
 export function parseMoney(value) {
   if (typeof value === 'number') return value;
   const clean = String(value || '')
@@ -32,7 +34,6 @@ export function parseMoney(value) {
   return parseFloat(clean) || 0;
 }
 
-// Ao sair do campo, "10" vira "R$ 10,00"; ao focar, facilita a edição
 export function attachMoneyMask(input, onChange) {
   if (!input) return;
   const format = () => {
@@ -56,7 +57,10 @@ export function attachMoneyMask(input, onChange) {
   input.addEventListener('blur', format);
 }
 
-// Autocomplete com sugestões clicáveis (protegido contra XSS)
+/* ==========================================================================
+   AUTOCOMPLETE CUSTOMIZADO (PROTEGIDO CONTRA XSS)
+   ========================================================================== */
+
 export function attachAutocomplete(input, getItems, onSelect) {
   if (!input) return;
   const wrap = document.createElement('div');
@@ -107,15 +111,15 @@ export function attachAutocomplete(input, getItems, onSelect) {
 }
 
 /* ==========================================================================
-   FORMATAR CEP: 00000-000
+   CEP AUTOMÁTICO VIA VIACEP (INCLUINDO CÓDIGO IBGE DO MUNICÍPIO)
    ========================================================================== */
+
 export function formatCEP(value = '') {
   const digits = String(value).replace(/\D/g, '').slice(0, 8);
   if (digits.length <= 5) return digits;
   return `${digits.slice(0, 5)}-${digits.slice(5)}`;
 }
 
-// Busca automática de endereço via ViaCEP ao completar os 8 dígitos
 export function attachCepLookup(cepInput, fields = {}, statusEl = null) {
   if (!cepInput) return;
   let lastSearched = '';
@@ -123,7 +127,7 @@ export function attachCepLookup(cepInput, fields = {}, statusEl = null) {
   const setStatus = (text = '', isError = false) => {
     if (!statusEl) return;
     statusEl.textContent = text;
-    statusEl.style.color = isError ? 'var(--negative)' : 'var(--accent)';
+    statusEl.style.color = isError ? 'var(--negative)' : 'var(--accent-ink)';
   };
 
   async function lookup() {
@@ -144,12 +148,12 @@ export function attachCepLookup(cepInput, fields = {}, statusEl = null) {
       if (fields.bairro && data.bairro) fields.bairro.value = data.bairro;
       if (fields.cidade && data.localidade) fields.cidade.value = data.localidade;
       if (fields.uf && data.uf) fields.uf.value = data.uf;
+      if (fields.codigoIbge && data.ibge) fields.codigoIbge.value = data.ibge;
       if (fields.complemento && data.complemento && !fields.complemento.value) {
         fields.complemento.value = data.complemento;
       }
 
-      setStatus('Endereço preenchido!');
-      // Já joga o cursor direto pro campo Número
+      setStatus(data.ibge ? `Endereço e IBGE (${data.ibge}) preenchidos!` : 'Endereço preenchido!');
       fields.numero?.focus();
     } catch {
       setStatus('Erro ao consultar CEP.', true);
@@ -171,9 +175,9 @@ export function attachCepLookup(cepInput, fields = {}, statusEl = null) {
 }
 
 /* ==========================================================================
-   FORMATA AUTOMATICAMENTE CPF (11 DÍGITOS) OU CNPJ (14 DÍGITOS)
+   CPF / CNPJ AUTOMÁTICO
    ========================================================================== */
-// 
+
 export function formatCpfCnpj(value = '') {
   const d = String(value).replace(/\D/g, '').slice(0, 14);
   if (d.length <= 11) {

@@ -589,13 +589,173 @@ body.auth-locked .mobile-topbar {
 }
 
 /* ==========================================================================
-   MEDIA QUERY — MOBILE CONTA & EMPRESA (<= 640PX)
+   CERTIFICADO DIGITAL A1 & DIVISORES FISCAIS (CONTA & EMPRESA)
    ========================================================================== */
 
+.cert-card {
+  padding: 16px 18px;
+  border-radius: var(--radius-md);
+  background: linear-gradient(135deg, #f8fffb 0%, #effcf3 100%);
+  border: 1px solid rgba(1, 255, 95, .38);
+  margin-bottom: 18px;
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+}
+
+.cert-card-top {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  flex-wrap: wrap;
+}
+
+.cert-card-title {
+  display: flex;
+  align-items: center;
+  gap: 11px;
+  min-width: 0;
+}
+
+.cert-icon-box {
+  width: 38px;
+  height: 38px;
+  border-radius: 12px;
+  background: var(--accent-gradient);
+  color: var(--on-accent);
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  flex-shrink: 0;
+  box-shadow: 0 6px 16px -4px rgba(1, 255, 95, .48);
+}
+
+.cert-icon-box .material-symbols-rounded {
+  font-size: 20px;
+}
+
+.cert-card-title strong {
+  display: block;
+  font-family: var(--font-display);
+  font-size: 13.5px;
+  font-weight: 800;
+  color: var(--text-primary);
+}
+
+.cert-card-title small {
+  display: block;
+  font-size: 12px;
+  color: var(--text-muted);
+  word-break: break-all;
+}
+
+.cert-status-pill {
+  padding: 4px 11px;
+  border-radius: 999px;
+  font-size: 11px;
+  font-weight: 700;
+  white-space: nowrap;
+}
+
+.cert-status-pill.is-empty {
+  background: var(--bg-card);
+  color: var(--text-muted);
+  border: 1px solid var(--border-strong);
+}
+
+.cert-status-pill.is-ready {
+  background: var(--positive-bg);
+  color: var(--positive);
+  border: 1px solid rgba(4, 120, 53, .22);
+}
+
+.cert-status-pill.is-expired {
+  background: var(--negative-bg);
+  color: var(--negative);
+  border: 1px solid rgba(220, 38, 38, .22);
+}
+
+.cert-card-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 14px;
+}
+
+.cert-upload-row {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.cert-pick-btn {
+  flex: 1;
+  min-height: 41px;
+}
+
+.cert-security-note {
+  display: flex;
+  align-items: flex-start;
+  gap: 7px;
+  font-size: 11.5px;
+  color: var(--text-secondary);
+  line-height: 1.45;
+}
+
+.cert-security-note .material-symbols-rounded {
+  font-size: 16px;
+  color: var(--accent-ink);
+  flex-shrink: 0;
+  margin-top: 1px;
+}
+
+.cert-security-note code {
+  font-weight: 700;
+  color: var(--text-primary);
+}
+
+.fiscal-subhead {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin: 18px 0 12px;
+  padding-bottom: 8px;
+  border-bottom: 1px solid var(--border-subtle);
+  font-family: var(--font-display);
+  font-size: 12.5px;
+  font-weight: 800;
+  text-transform: uppercase;
+  letter-spacing: .04em;
+  color: var(--text-secondary);
+}
+
+.fiscal-subhead .material-symbols-rounded {
+  font-size: 18px;
+  color: var(--accent-ink);
+}
+
+.fiscal-mode-banner {
+  display: flex;
+  align-items: center;
+  gap: 9px;
+  padding: 10px 13px;
+  margin-bottom: 14px;
+  border-radius: var(--radius-sm);
+  background: var(--accent-soft);
+  border: 1px solid rgba(1, 255, 95, .38);
+  font-size: 12.5px;
+  color: var(--text-primary);
+}
+
+.fiscal-mode-banner .material-symbols-rounded {
+  font-size: 18px;
+  color: var(--accent-ink);
+  flex-shrink: 0;
+}
 
 
 /* ==========================================================================
-   RESPONSIVIDADE
+   MEDIA QUERY — MOBILE CONTA & EMPRESA (<= 640PX)
    ========================================================================== */
 
 @media (max-width: 1366px) {
@@ -640,6 +800,10 @@ body.auth-locked .mobile-topbar {
 @media (max-width: 640px) {
   .conta-empresa-footer .btn-primary {
     width: 100%;
+  }
+
+  .cert-card-grid {
+    grid-template-columns: 1fr;
   }
 }
 

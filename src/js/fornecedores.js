@@ -438,8 +438,17 @@ function openFornecedorModal(forn = null) {
                 <input name="cidade" id="forn-cidade" value="${esc(forn?.cidade || '')}" placeholder="Cidade" />
                 <input name="uf" id="forn-uf" value="${esc(forn?.uf || '')}" placeholder="SP" maxlength="2" style="text-transform:uppercase;" />
               </div>
+              <div class="form-field full">
+                <label>Código IBGE do Município (preenche automático pelo CEP)</label>
+                <input name="codigoIbge" id="forn-ibge" value="${esc(forn?.codigoIbge || '')}" placeholder="Ex: 3513009" maxlength="7" />
+              </div>
             </div>
           </div>
+        </div>
+
+        <div class="form-field full">
+              <label>Código IBGE do Município (preenche automático pelo CEP)</label>
+              <input name="codigoIbge" id="forn-ibge" value="${esc(forn?.codigoIbge || '')}" placeholder="Ex: 3513009" maxlength="7" />
         </div>
 
         <!-- ABA 3: FISCAL -->
@@ -567,6 +576,7 @@ function openFornecedorModal(forn = null) {
       bairro: backdrop.querySelector('#forn-bairro'),
       cidade: backdrop.querySelector('#forn-cidade'),
       uf: backdrop.querySelector('#forn-uf'),
+      codigoIbge: backdrop.querySelector('#forn-ibge'),
     },
     backdrop.querySelector('#forn-cep-status')
   );
@@ -605,6 +615,7 @@ function openFornecedorModal(forn = null) {
       bairro: raw.bairro.trim(),
       cidade: raw.cidade.trim(),
       uf: raw.uf.trim().toUpperCase(),
+      codigoIbge: (raw.codigoIbge || '').replace(/\D/g, '').slice(0, 7),
       obs: raw.obs.trim(),
     };
 

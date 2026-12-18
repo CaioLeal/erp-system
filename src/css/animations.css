@@ -371,6 +371,7 @@
 .nav-item[data-section="despesas"]:hover .material-symbols-rounded     { animation: iconFloat .45s var(--ease-spring) forwards; }
 .nav-item[data-section="balanco"]:hover .material-symbols-rounded      { animation: iconQuarterSpin .52s var(--ease-spring) forwards; }
 .nav-item[data-section="conta"]:hover .material-symbols-rounded        { animation: iconGearSpin .5s var(--ease-spring) forwards; }
+.nav-item[data-section="notas"]:hover .material-symbols-rounded { animation: iconBoxLift .42s var(--ease-spring) forwards; }
 
 .icon-btn[title="Editar"]:hover .material-symbols-rounded          { animation: iconPencilWrite .45s var(--ease-spring) forwards; }
 .icon-btn[title="Excluir"]:hover .material-symbols-rounded         { animation: iconTrashShake .42s ease forwards; }

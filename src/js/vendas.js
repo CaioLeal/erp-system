@@ -1,5 +1,5 @@
 /* ==========================================================================
-   PEDIDOS DE VENDA — PARCELAS ESTILO BLING, VENDEDORES, COMISSÃO E PDF
+   PEDIDOS DE VENDA — PARCELAS ESTILO BLING, VENDEDORES, COMISSÃO, PDF E NF
    ========================================================================== */
 
 import { db, saveState, uid, formatBRL } from './store.js';
@@ -8,6 +8,7 @@ import { esc } from './security.js';
 import { exportVendaPDF } from './pdf.js';
 import { uiConfirm } from './dialogs.js';
 import { hasParcelas, resumirParcelas, syncPedidoComParcelas, mountParcelasWidget, todayISO } from './parcelas.js';
+import { openNotaFromPedido } from './notas.js';
 import './datepicker.js';
 
 /* ==========================================================================
@@ -170,6 +171,9 @@ export function renderVendas() {
                         <button class="icon-btn" data-pdf-venda="${esc(v.id)}" title="Exportar PDF">
                           <span class="material-symbols-rounded">picture_as_pdf</span>
                         </button>
+                        <button class="icon-btn" data-nf-venda="${esc(v.id)}" title="Gerar Nota Fiscal">
+                          <span class="material-symbols-rounded">description</span>
+                        </button>
                         <button class="icon-btn" data-copy-venda="${esc(v.id)}" title="Duplicar pedido">
                           <span class="material-symbols-rounded">content_copy</span>
                         </button>
@@ -222,6 +226,13 @@ export function renderVendas() {
     btn.addEventListener('click', () => {
       const venda = db.vendas.find((v) => v.id === btn.dataset.pdfVenda);
       if (venda) exportVendaPDF(venda);
+    });
+  });
+
+  container.querySelectorAll('[data-nf-venda]').forEach((btn) => {
+    btn.addEventListener('click', () => {
+      const venda = db.vendas.find((v) => v.id === btn.dataset.nfVenda);
+      if (venda) openNotaFromPedido('venda', venda);
     });
   });
 

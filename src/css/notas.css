@@ -1,0 +1,219 @@
+/* ==========================================================================
+   NOTAS FISCAIS — PÍLULAS DE MODELO, CHECKLIST, ITENS E CHAVE DE ACESSO
+   ========================================================================== */
+
+.nf-mod-pill {
+  display: inline-flex;
+  align-items: center;
+  padding: 2px 8px;
+  border-radius: 6px;
+  font-family: var(--font-display);
+  font-size: 10.5px;
+  font-weight: 800;
+  letter-spacing: .04em;
+}
+
+.nf-mod-nfe {
+  background: var(--accent-soft);
+  color: var(--accent-ink);
+  border: 1px solid rgba(1, 255, 95, .42);
+}
+
+.nf-mod-nfce {
+  background: #e0f2fe;
+  color: #0369a1;
+  border: 1px solid rgba(3, 105, 161, .22);
+}
+
+.nf-mod-nfse {
+  background: #f3e8ff;
+  color: #6b21a8;
+  border: 1px solid rgba(107, 33, 168, .22);
+}
+
+.nf-key-line {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+
+.nf-copy-mini {
+  border: 1px solid var(--border-strong);
+  background: var(--bg-card);
+  color: var(--text-secondary);
+  font-size: 10.5px;
+  font-weight: 700;
+  padding: 2px 8px;
+  border-radius: 999px;
+  cursor: pointer;
+  transition: all .2s var(--ease-spring);
+}
+
+.nf-copy-mini:hover {
+  border-color: var(--accent);
+  background: var(--accent-soft);
+  color: var(--text-primary);
+  transform: scale(1.04);
+}
+
+/* ==========================================================================
+   MODAL DE NOTA FISCAL — IMPORTAÇÃO, ITENS TRIBUTÁRIOS E CHECKLIST
+   ========================================================================== */
+
+.nf-modal-card {
+  max-width: 740px;
+}
+
+.nf-import-bar {
+  display: flex;
+  gap: 10px;
+  padding: 12px 14px;
+  margin-bottom: 14px;
+  border-radius: var(--radius-md);
+  background: linear-gradient(135deg, #f8fffb 0%, #effcf3 100%);
+  border: 1px solid rgba(1, 255, 95, .38);
+}
+
+.nf-item-card {
+  display: flex;
+  flex-direction: column;
+  gap: 7px;
+  padding: 8px;
+  margin-bottom: 8px;
+  border-radius: var(--radius-sm);
+  background: var(--bg-card);
+  border: 1px solid var(--border-subtle);
+  animation: rowSlideIn .24s var(--ease-smooth) both;
+}
+
+.nf-item-card:last-child {
+  margin-bottom: 0;
+}
+
+.nf-item-top {
+  display: grid;
+  grid-template-columns: 1fr 72px 112px 34px;
+  gap: 8px;
+  align-items: center;
+}
+
+.nf-item-fiscal {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 8px;
+}
+
+.nf-item-card input {
+  width: 100%;
+  padding: 8px 10px;
+  border: 1.5px solid var(--border-subtle);
+  border-radius: 8px;
+  background: var(--bg-card-subtle);
+  font-size: 12.5px;
+  outline: none;
+  transition: border-color .2s ease, background .2s ease, box-shadow .2s ease;
+}
+
+.nf-item-card input:focus {
+  border-color: var(--accent);
+  background: var(--bg-card);
+  box-shadow: 0 0 0 3px var(--accent-ring);
+}
+
+.nf-checklist-box {
+  padding: 14px 16px;
+  border-radius: var(--radius-md);
+  background: var(--bg-card-subtle);
+  border: 1px solid var(--border-subtle);
+}
+
+.nf-check-title {
+  display: block;
+  font-family: var(--font-display);
+  font-size: 12px;
+  font-weight: 800;
+  text-transform: uppercase;
+  letter-spacing: .04em;
+  color: var(--text-secondary);
+  margin-bottom: 10px;
+}
+
+.nf-check-list {
+  display: flex;
+  flex-direction: column;
+  gap: 7px;
+}
+
+.nf-check-item {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  font-size: 12.5px;
+  font-weight: 500;
+}
+
+.nf-check-item .material-symbols-rounded {
+  font-size: 17px;
+  flex-shrink: 0;
+}
+
+.nf-check-item.is-ok {
+  color: var(--positive);
+}
+
+.nf-check-item.is-warn {
+  color: var(--warning);
+}
+
+.nf-key-card {
+  margin-top: 14px;
+  padding: 14px 16px;
+  border-radius: var(--radius-md);
+  background: linear-gradient(135deg, #f8fffb 0%, #eafff1 100%);
+  border: 1px solid rgba(1, 255, 95, .42);
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.nf-key-card > span {
+  font-size: 11px;
+  font-weight: 700;
+  text-transform: uppercase;
+  letter-spacing: .04em;
+  color: var(--text-secondary);
+}
+
+.nf-key-card code {
+  font-family: var(--font-display);
+  font-size: 12px;
+  font-weight: 700;
+  color: var(--text-primary);
+  word-break: break-all;
+}
+
+.nf-key-actions {
+  display: flex;
+  gap: 8px;
+  flex-wrap: wrap;
+  margin-top: 4px;
+}
+
+/* ==========================================================================
+   MEDIA QUERY — MOBILE & TELAS MENORES (<= 640PX)
+   ========================================================================== */
+
+@media (max-width: 640px) {
+  .nf-item-top {
+    grid-template-columns: 1fr 68px;
+  }
+
+  .nf-item-fiscal {
+    grid-template-columns: 1fr;
+  }
+
+  .nf-key-actions .btn-secondary {
+    flex: 1 1 130px;
+  }
+}

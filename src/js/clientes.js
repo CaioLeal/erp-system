@@ -421,6 +421,12 @@ function openClienteModal(cliente = null) {
                 <input name="uf" id="cli-uf" value="${esc(cliente?.uf || '')}" placeholder="SP" maxlength="2" style="text-transform:uppercase;" />
               </div>
             </div>
+
+            <div class="form-field full">
+              <label>Código IBGE do Município (preenche automático pelo CEP)</label>
+              <input name="codigoIbge" id="cli-ibge" value="${esc(cliente?.codigoIbge || '')}" placeholder="Ex: 3513009" maxlength="7" />
+            </div>
+            </div>
           </div>
         </div>
 
@@ -534,6 +540,7 @@ function openClienteModal(cliente = null) {
       bairro: backdrop.querySelector('#cli-bairro'),
       cidade: backdrop.querySelector('#cli-cidade'),
       uf: backdrop.querySelector('#cli-uf'),
+      codigoIbge: backdrop.querySelector('#cli-ibge'),
     },
     backdrop.querySelector('#cli-cep-status')
   );
@@ -575,6 +582,7 @@ function openClienteModal(cliente = null) {
       bairro: raw.bairro.trim(),
       cidade: raw.cidade.trim(),
       uf: raw.uf.trim().toUpperCase(),
+      codigoIbge: (raw.codigoIbge || '').replace(/\D/g, '').slice(0, 7),
       obs: raw.obs.trim(),
     };
 

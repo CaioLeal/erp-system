@@ -1,5 +1,5 @@
 /* ==========================================================================
-   PEDIDOS DE COMPRA — ESTILO BLING COM PARCELAS, PDF E CONTAS A PAGAR
+   PEDIDOS DE COMPRA — ESTILO BLING COM PARCELAS, PDF, NF E CONTAS A PAGAR
    ========================================================================== */
 
 import { db, saveState, uid, formatBRL, getCategorias, addCategoriaOuSub } from './store.js';
@@ -8,6 +8,7 @@ import { esc } from './security.js';
 import { exportCompraPDF } from './pdf.js';
 import { uiConfirm, uiPrompt } from './dialogs.js';
 import { hasParcelas, resumirParcelas, syncPedidoComParcelas, mountParcelasWidget, todayISO } from './parcelas.js';
+import { openNotaFromPedido } from './notas.js';
 import './datepicker.js';
 
 /* ==========================================================================
@@ -148,6 +149,9 @@ export function renderCompras() {
                         <button class="icon-btn" data-pdf-compra="${esc(c.id)}" title="Exportar PDF">
                           <span class="material-symbols-rounded">picture_as_pdf</span>
                         </button>
+                        <button class="icon-btn" data-nf-compra="${esc(c.id)}" title="Gerar Nota Fiscal">
+                          <span class="material-symbols-rounded">description</span>
+                        </button>
                         <button class="icon-btn" data-edit-compra="${esc(c.id)}" title="Editar">
                           <span class="material-symbols-rounded">edit</span>
                         </button>
@@ -187,6 +191,13 @@ export function renderCompras() {
     btn.addEventListener('click', () => {
       const compra = db.compras.find((c) => c.id === btn.dataset.pdfCompra);
       if (compra) exportCompraPDF(compra);
+    });
+  });
+
+  container.querySelectorAll('[data-nf-compra]').forEach((btn) => {
+    btn.addEventListener('click', () => {
+      const compra = db.compras.find((c) => c.id === btn.dataset.nfCompra);
+      if (compra) openNotaFromPedido('compra', compra);
     });
   });
 

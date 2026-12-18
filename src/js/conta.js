@@ -1,5 +1,5 @@
 /* ==========================================================================
-   CONTA & USUÁRIOS — SENHA, NOVOS USUÁRIOS, EMPRESA E CONFIGURAÇÃO NF-E
+   CONTA & USUÁRIOS — SENHA, USUÁRIOS, EMPRESA, NF-E / NFS-E E CERTIFICADO A1
    ========================================================================== */
 
 import { initializeApp, deleteApp } from 'firebase/app';
@@ -61,6 +61,15 @@ function formatDocInitial(val) {
   return String(val).trim();
 }
 
+function getCertStatus(emp = {}) {
+  if (!emp.certificadoNome) return { label: 'Não vinculado', cls: 'is-empty' };
+  if (emp.certificadoValidade) {
+    const hoje = new Date().toISOString().slice(0, 10);
+    if (emp.certificadoValidade < hoje) return { label: 'Vencido', cls: 'is-expired' };
+  }
+  return { label: 'Pronto p/ integração', cls: 'is-ready' };
+}
+
 /* ==========================================================================
    INICIALIZAÇÃO & RENDERIZAÇÃO PRINCIPAL
    ========================================================================== */
@@ -77,12 +86,13 @@ export function renderConta() {
   const emp = db.empresa || {};
   const logradouroIni = emp.logradouro || emp.endereco || '';
   const nfeAmbienteIni = emp.nfeAmbiente || 'homologacao';
+  const certSt = getCertStatus(emp);
 
   container.innerHTML = `
     <header class="page-header">
       <div>
         <h1>Conta & Usuários</h1>
-        <p class="subtitle">Altere sua senha, cadastre acessos e configure os dados da empresa para PDFs e NF-e.</p>
+        <p class="subtitle">Altere sua senha, cadastre acessos e configure os dados da empresa para PDFs, NF-e, NFC-e e NFS-e.</p>
       </div>
       <button class="btn-secondary btn-danger-ghost" id="btn-conta-logout">
         <span class="material-symbols-rounded">logout</span>
@@ -139,13 +149,13 @@ export function renderConta() {
       <article class="card conta-empresa-card" style="grid-column: 1 / -1;">
         <div class="conta-empresa-head">
           <div>
-            <h2 class="card-title">Dados da Empresa & Fiscal (PDF / NF-e)</h2>
+            <h2 class="card-title">Dados da Empresa & Fiscal (PDF / NF-e / NFS-e)</h2>
             <p class="subtitle">
-              As informações preenchidas aparecem automaticamente no cabeçalho dos PDFs e preparam o ERP para emissão de NF-e/NFC-e.
+              As informações preenchidas aparecem no cabeçalho dos PDFs e preparam o LERP para emissão fiscal completa.
             </p>
           </div>
           <span class="conta-env-badge ${nfeAmbienteIni === 'producao' ? 'is-prod' : ''}" id="conta-env-badge">
-            ${nfeAmbienteIni === 'producao' ? 'NF-e: Produção' : 'NF-e: Homologação'}
+            ${nfeAmbienteIni === 'producao' ? 'NF: Produção' : 'NF: Homologação'}
           </span>
         </div>
 
@@ -232,8 +242,8 @@ export function renderConta() {
               </div>
 
               <div class="form-field full">
-                <label>Código IBGE do Município (usado na NF-e — opcional)</label>
-                <input name="codigoIbge" value="${esc(emp.codigoIbge || '')}" placeholder="Ex: 3513009 (Cotia/SP)" maxlength="7" />
+                <label>Código IBGE do Município (preenche automático pelo CEP)</label>
+                <input name="codigoIbge" id="emp-ibge" value="${esc(emp.codigoIbge || '')}" placeholder="Ex: 3513009 (Cotia/SP)" maxlength="7" />
               </div>
             </div>
           </div>
@@ -260,7 +270,7 @@ export function renderConta() {
               </div>
               <div class="form-field">
                 <label>Inscrição Municipal (IM)</label>
-                <input name="im" value="${esc(emp.im || '')}" placeholder="Opcional" />
+                <input name="im" value="${esc(emp.im || '')}" placeholder="Opcional (necessário p/ NFS-e)" />
               </div>
 
               <div class="form-field">
@@ -278,8 +288,57 @@ export function renderConta() {
             </div>
           </div>
 
-          <!-- ABA 4: NOTAS FISCAIS (NF-E / NFC-E) -->
+          <!-- ABA 4: NOTAS FISCAIS (CERTIFICADO A1 + NF-E / NFC-E + NFS-E) -->
           <div class="cad-tab-panel" data-emp-panel="nfe">
+            <!-- Card do Certificado Digital A1 -->
+            <div class="cert-card">
+              <div class="cert-card-top">
+                <div class="cert-card-title">
+                  <span class="cert-icon-box">
+                    <span class="material-symbols-rounded">verified_user</span>
+                  </span>
+                  <div>
+                    <strong>Certificado Digital A1 (.pfx / .p12)</strong>
+                    <small id="cert-file-label">${emp.certificadoNome ? esc(emp.certificadoNome) : 'Nenhum arquivo selecionado'}</small>
+                  </div>
+                </div>
+                <span class="cert-status-pill ${certSt.cls}" id="cert-status-pill">${certSt.label}</span>
+              </div>
+
+              <div class="cert-card-grid">
+                <div class="form-field">
+                  <label>Selecionar arquivo A1 (.pfx / .p12)</label>
+                  <div class="cert-upload-row">
+                    <input type="file" id="emp-cert-file" accept=".pfx,.p12" hidden />
+                    <input type="hidden" name="certificadoNome" id="emp-cert-nome" value="${esc(emp.certificadoNome || '')}" />
+                    <button type="button" class="btn-secondary cert-pick-btn" id="btn-pick-cert">
+                      <span class="material-symbols-rounded">upload_file</span>
+                      ${emp.certificadoNome ? 'Trocar arquivo' : 'Escolher arquivo .pfx'}
+                    </button>
+                    <button type="button" class="icon-btn btn-danger-ghost" id="btn-clear-cert" title="Remover vínculo" style="${emp.certificadoNome ? '' : 'display:none;'}">
+                      <span class="material-symbols-rounded">delete</span>
+                    </button>
+                  </div>
+                </div>
+
+                <div class="form-field">
+                  <label>Validade do certificado (opcional)</label>
+                  <input name="certificadoValidade" id="emp-cert-validade" type="date" value="${esc(emp.certificadoValidade || '')}" />
+                </div>
+              </div>
+
+              <p class="cert-security-note">
+                <span class="material-symbols-rounded">lock</span>
+                Por segurança, o arquivo <code>.pfx</code> e a senha nunca são salvos no banco do navegador — o envio criptografado direto para a API fiscal será ativado na etapa de emissão SEFAZ.
+              </p>
+            </div>
+
+            <!-- NF-e & NFC-e (Produtos) -->
+            <div class="fiscal-subhead">
+              <span class="material-symbols-rounded">inventory_2</span>
+              <span>NF-e (mod. 55) & NFC-e (mod. 65) — Produtos</span>
+            </div>
+
             <div class="form-grid">
               <div class="form-field">
                 <label>Ambiente de Emissão</label>
@@ -328,6 +387,32 @@ export function renderConta() {
                 <label>CFOP interestadual (fora do estado)</label>
                 <input name="cfopInterestadual" value="${esc(emp.cfopInterestadual || '6102')}" placeholder="Ex: 6102" maxlength="4" />
               </div>
+            </div>
+
+            <!-- NFS-e (Serviços — Padrão Nacional) -->
+            <div class="fiscal-subhead">
+              <span class="material-symbols-rounded">design_services</span>
+              <span>NFS-e (Serviços — Padrão Nacional)</span>
+            </div>
+
+            <div class="form-grid">
+              <div class="form-field">
+                <label>Série RPS / DPS</label>
+                <input name="nfseSerie" value="${esc(emp.nfseSerie || '1')}" placeholder="Ex: 1" />
+              </div>
+              <div class="form-field">
+                <label>Próximo número NFS-e / RPS</label>
+                <input name="nfseProximoNumero" type="number" min="1" step="1" value="${esc(emp.nfseProximoNumero ?? 1)}" />
+              </div>
+
+              <div class="form-field">
+                <label>Código de Tributação Nacional padrão</label>
+                <input name="nfseCodigoTribPadrao" value="${esc(emp.nfseCodigoTribPadrao || '')}" placeholder="Ex: 04.16 ou 01.03" />
+              </div>
+              <div class="form-field">
+                <label>Alíquota ISS padrão (%)</label>
+                <input name="nfseAliquotaIss" type="number" min="0" max="5" step=".01" value="${emp.nfseAliquotaIss ?? ''}" placeholder="Ex: 2.00" />
+              </div>
 
               <div class="form-field full">
                 <label>Informações Complementares padrão na Nota Fiscal</label>
@@ -356,18 +441,58 @@ export function renderConta() {
     });
   });
 
-  /* ---------- Badge dinâmico de ambiente NF-e ---------- */
+  /* ---------- Badge dinâmico de ambiente NF ---------- */
   const envSelect = container.querySelector('#emp-nfe-ambiente');
   const envBadge = container.querySelector('#conta-env-badge');
   envSelect?.addEventListener('change', () => {
     const isProd = envSelect.value === 'producao';
     if (envBadge) {
-      envBadge.textContent = isProd ? 'NF-e: Produção' : 'NF-e: Homologação';
+      envBadge.textContent = isProd ? 'NF: Produção' : 'NF: Homologação';
       envBadge.classList.toggle('is-prod', isProd);
     }
   });
 
-  /* ---------- Máscaras & CEP automático da empresa ---------- */
+  /* ---------- Certificado Digital A1 (metadados seguros) ---------- */
+  const certFileInput = container.querySelector('#emp-cert-file');
+  const certNomeInput = container.querySelector('#emp-cert-nome');
+  const certValInput = container.querySelector('#emp-cert-validade');
+  const certLabel = container.querySelector('#cert-file-label');
+  const certPill = container.querySelector('#cert-status-pill');
+  const btnPickCert = container.querySelector('#btn-pick-cert');
+  const btnClearCert = container.querySelector('#btn-clear-cert');
+
+  function refreshCertUI() {
+    const st = getCertStatus({
+      certificadoNome: certNomeInput.value,
+      certificadoValidade: certValInput.value,
+    });
+    if (certLabel) certLabel.textContent = certNomeInput.value || 'Nenhum arquivo selecionado';
+    if (certPill) {
+      certPill.textContent = st.label;
+      certPill.className = `cert-status-pill ${st.cls}`;
+    }
+    if (btnClearCert) btnClearCert.style.display = certNomeInput.value ? '' : 'none';
+    if (btnPickCert) {
+      btnPickCert.innerHTML = `<span class="material-symbols-rounded">upload_file</span>${certNomeInput.value ? 'Trocar arquivo' : 'Escolher arquivo .pfx'}`;
+    }
+  }
+
+  btnPickCert?.addEventListener('click', () => certFileInput?.click());
+  certFileInput?.addEventListener('change', () => {
+    const file = certFileInput.files?.[0];
+    if (!file) return;
+    certNomeInput.value = file.name;
+    refreshCertUI();
+  });
+  certValInput?.addEventListener('change', refreshCertUI);
+  btnClearCert?.addEventListener('click', () => {
+    certNomeInput.value = '';
+    certValInput.value = '';
+    if (certFileInput) certFileInput.value = '';
+    refreshCertUI();
+  });
+
+  /* ---------- Máscaras & CEP + IBGE automático da empresa ---------- */
   attachPhoneMask(container.querySelector('#emp-telefone'));
   attachCpfCnpjMask(container.querySelector('#emp-documento'));
   attachCepLookup(
@@ -379,6 +504,7 @@ export function renderConta() {
       bairro: container.querySelector('#emp-bairro'),
       cidade: container.querySelector('#emp-cidade'),
       uf: container.querySelector('#emp-uf'),
+      codigoIbge: container.querySelector('#emp-ibge'),
     },
     container.querySelector('#emp-cep-status')
   );
@@ -494,7 +620,6 @@ export function renderConta() {
     const cidade = (raw.cidade || '').trim();
     const uf = (raw.uf || '').trim().toUpperCase();
 
-    // Mantém também o campo legado `endereco` preenchido para retrocompatibilidade
     const p1 = [logradouro, numero ? `nº ${numero}` : '', complemento].filter(Boolean).join(', ');
     const p2 = [bairro, cidade && uf ? `${cidade}/${uf}` : cidade].filter(Boolean).join(' • ');
     const enderecoResumo = [p1, p2].filter(Boolean).join(' — ');
@@ -514,13 +639,15 @@ export function renderConta() {
       cidade,
       uf,
       endereco: enderecoResumo,
-      codigoIbge: (raw.codigoIbge || '').trim(),
+      codigoIbge: (raw.codigoIbge || '').replace(/\D/g, '').slice(0, 7),
       documento: (raw.documento || '').trim(),
       crt: raw.crt || CRT_OPCOES[0],
       ie: (raw.ie || '').trim(),
       im: (raw.im || '').trim(),
       cnae: (raw.cnae || '').trim(),
       indicadorIe: raw.indicadorIe || INDICADOR_IE_OPCOES[0],
+      certificadoNome: (raw.certificadoNome || '').trim(),
+      certificadoValidade: raw.certificadoValidade || '',
       nfeAmbiente: raw.nfeAmbiente || 'homologacao',
       nfeNatureza: (raw.nfeNatureza || '').trim(),
       nfeSerie: Number(raw.nfeSerie) || 1,
@@ -529,15 +656,19 @@ export function renderConta() {
       nfceProximoNumero: Number(raw.nfceProximoNumero) || 1,
       nfceIdToken: (raw.nfceIdToken || '').trim(),
       nfceCsc: (raw.nfceCsc || '').trim(),
-      cfopPadrao: (raw.cfopPadrao || '').trim(),
-      cfopInterestadual: (raw.cfopInterestadual || '').trim(),
+      cfopPadrao: (raw.cfopPadrao || '').replace(/\D/g, '').slice(0, 4),
+      cfopInterestadual: (raw.cfopInterestadual || '').replace(/\D/g, '').slice(0, 4),
+      nfseSerie: (raw.nfseSerie || '1').trim(),
+      nfseProximoNumero: Number(raw.nfseProximoNumero) || 1,
+      nfseCodigoTribPadrao: (raw.nfseCodigoTribPadrao || '').trim(),
+      nfseAliquotaIss: raw.nfseAliquotaIss !== '' ? Number(raw.nfseAliquotaIss) : '',
       nfeObsPadrao: (raw.nfeObsPadrao || '').trim(),
     };
 
     saveState();
 
     const msgEl = container.querySelector('#msg-empresa');
-    msgEl.textContent = 'Dados da empresa e configurações fiscais salvos com sucesso!';
+    msgEl.textContent = 'Dados da empresa, certificado e configurações fiscais salvos com sucesso!';
     msgEl.style.color = 'var(--positive)';
     msgEl.style.background = 'var(--positive-bg)';
     msgEl.classList.add('visible');

@@ -17,6 +17,7 @@ import { initAuth } from './auth.js';
 import { initConta, renderConta } from './conta.js';
 import { initMotion, refreshSidebarIndicator, pulseTopBar } from './motion.js';
 import './selectpicker.js';
+import { initNotas, renderNotas } from './notas.js';
 
 // Inicia o motor de animações (já funciona também na tela de login)
 initMotion();
@@ -47,6 +48,7 @@ function switchSection(sectionId) {
   closeDrawers();
   if (sectionId === 'dashboard') renderDashboard();
   if (sectionId === 'conta') renderConta();
+  if (sectionId === 'notas') renderNotas();
 }
 
 navItems.forEach((btn) => {
@@ -166,6 +168,7 @@ initAuth(() => {
   initBalanco();
   initDashboard(() => selectedDate);
   initConta();
+  initNotas();
   requestAnimationFrame(() => refreshSidebarIndicator(true));
 });
 
